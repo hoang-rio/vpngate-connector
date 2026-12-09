@@ -47,6 +47,7 @@ class BuyDataFragment : Fragment(), View.OnClickListener, OnItemClickListener {
     private var billingClient: BillingClient? = null
     private var skuDetailsAdapter: SkuDetailsAdapter? = null
     private var isBillingDisconnected = false
+    private var isBillingReady = false
     private var userViewModel: UserViewModel? = null
     private var buyingProductDetails: ProductDetails? = null
     private var isClickedBuyData = false
@@ -105,6 +106,7 @@ class BuyDataFragment : Fragment(), View.OnClickListener, OnItemClickListener {
     override fun onDetach() {
         super.onDetach()
         isAttached = false
+        isBillingReady = false
     }
 
     override fun onCreateView(
@@ -125,6 +127,7 @@ class BuyDataFragment : Fragment(), View.OnClickListener, OnItemClickListener {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        isBillingReady = false
         billingClient = BillingClient.newBuilder(requireActivity())
             .setListener(purchasesUpdatedListener)
             .enablePendingPurchases(
@@ -216,6 +219,7 @@ class BuyDataFragment : Fragment(), View.OnClickListener, OnItemClickListener {
     }
 
     private fun initBilling() {
+        isBillingReady = false
         val listSkuStr: String = if (dataUtil.hasAds()) {
             FirebaseRemoteConfig.getInstance().getString(getString(R.string.cfg_paid_server_sku))
         } else {
@@ -226,6 +230,7 @@ class BuyDataFragment : Fragment(), View.OnClickListener, OnItemClickListener {
         listSkus = gson.fromJson(listSkuStr, object : TypeToken<Array<String>>() {}.type)
         billingClient?.startConnection(object : BillingClientStateListener {
             override fun onBillingSetupFinished(billingResult: BillingResult) {
+                isBillingReady = billingResult.responseCode == BillingClient.BillingResponseCode.OK
                 if (billingResult.responseCode == BillingClient.BillingResponseCode.OK) {
                     querySkuDetails()
                 }
@@ -285,6 +290,22 @@ class BuyDataFragment : Fragment(), View.OnClickListener, OnItemClickListener {
 
     override fun onItemClick(o: Any?, position: Int) {
         if (o != null) {
+            // Only launch the purchase flow when the billing client is actually
+            // connected. Calling launchBillingFlow() while the client is still
+            // connecting / disconnected can make the billing library start
+            // ProxyBillingActivity with a null PendingIntent, which crashes in
+            // ProxyBillingActivity.onCreate() (PendingIntent.getIntentSender()
+            // on null).
+            if (!isBillingReady) {
+                Toast.makeText(
+                    requireContext(),
+                    getString(R.string.get_sku_list_error),
+                    Toast.LENGTH_SHORT
+                ).show()
+                isClickedBuyData = false
+                initBilling()
+                return
+            }
             buyingProductDetails = o as ProductDetails
             val productDetailsParamsList =
                 listOf(
@@ -301,8 +322,10 @@ class BuyDataFragment : Fragment(), View.OnClickListener, OnItemClickListener {
                 activity as PaidServerActivity,
                 billingFlowParams
             )?.responseCode
-            if (responseCode == BillingClient.BillingResponseCode.OK) {
+            if (responseCode != null && responseCode == BillingClient.BillingResponseCode.OK) {
                 Log.i(TAG, "Launch purchase flow success")
+            } else {
+                Log.e(TAG, "Launch purchase flow failed: responseCode=$responseCode")
             }
         } else {
             isClickedBuyData = false
