@@ -52,14 +52,34 @@ Uses the Android OS built-in L2TP/IPsec client. Available on both free and paid 
 
 > ⚠️ **Deprecated by Android**: Google deprecated the built-in L2TP/IPsec VPN in **Android 12** (API 31) and fully removed it in **Android 13** (API 33). This protocol only works on devices running **Android 12 or below**. For Android 13+, please use SoftEther VPN, OpenVPN, or MS-SSTP instead.
 
+# Source code (Corresponding Source)
+
+This repository is the public source for the VPN Gate Connector app releases distributed on Google Play.
+
+- Free flavor (`vn.unlimit.vpngate`): tag `f<versionName>` (latest: `f2.4.0`, versionCode 143)
+- Pro flavor (`vn.unlimit.vpngatepro`): tag `p<versionName>` (latest: `p2.3.1`, versionCode 132)
+
+To obtain the exact source for a released version (including submodules):
+
+```bash
+git clone --recurse-submodules https://github.com/hoang-rio/vpngate-connector.git
+cd vpngate-connector
+git checkout f2.4.0   # or p2.3.1 / the tag matching the installed version
+git submodule update --init --recursive
+```
+
+Release tags are published in this repository; the checked-out tag corresponds to the Play release with the same version.
+
 # LICENSE
 
-This project is under GPLv3 LICENSE. It mean if you use this project or a part of this project in your project it must be open source.
+This project is under GPLv3 LICENSE. If you redistribute this project or a derivative work, you must comply with GPLv3 (including providing the Corresponding Source).
 
-This project use another open source project as library detail bellow.
-* [**OpenVPN for Android**](https://github.com/schwabe/ics-openvpn) under GPLv2 LICENSE (https://github.com/schwabe/ics-openvpn/blob/master/doc/LICENSE.txt)
-* [**glide**](https://github.com/bumptech/glide) under Apache License, Version 2.0 (https://github.com/bumptech/glide/blob/master/LICENSE)
-* [**Open SSTP Client for Android**](https://github.com/kittoku/Open-SSTP-Client) under MIT License (https://github.com/kittoku/Open-SSTP-Client/blob/main/LICENSE)
-* [**SoftEther-Android-Module**](https://github.com/hoang-rio/SoftEther-Android-Module) under Apache License, Version 2.0 (https://github.com/hoang-rio/SoftEther-Android-Module/blob/main/LICENSE)
+This project uses third-party components. Key components include:
+* [**OpenVPN for Android (ics-openvpn)**](https://github.com/schwabe/ics-openvpn) (vpnLib, modified) — distributed under GPLv3; based on upstream ics-openvpn v0.7.69 (GPLv2-or-later) and retains upstream copyright/linking-exception notices. See [vpnLib/LICENSE](https://github.com/hoang-rio/vpnLib/blob/main/LICENSE), [vpnLib/doc/ICS-OPENVPN-LICENSE.txt](https://github.com/hoang-rio/vpnLib/blob/main/doc/ICS-OPENVPN-LICENSE.txt), and [vpnLib/README.md](https://github.com/hoang-rio/vpnLib/blob/main/README.md).
+* [**Open SSTP Client for Android**](https://github.com/kittoku/Open-SSTP-Client) (sstpClient submodule) — MIT License. See [sstpClient/LICENSE](https://github.com/hoang-rio/Open-SSTP-Client/blob/vpngate-connector/LICENSE).
+* [**SoftEther-Android-Module**](https://github.com/hoang-rio/SoftEther-Android-Module) (SoftEtherClient submodule) — Apache License 2.0 for original code; includes SoftEtherVPN (Apache-2.0) and OpenSSL 3.6.5 (Apache-2.0) binaries. See [SoftEtherClient/LICENSE](https://github.com/hoang-rio/SoftEther-Android-Module/blob/main/LICENSE), [SoftEtherClient/README.md](https://github.com/hoang-rio/SoftEther-Android-Module/blob/main/README.md), and [SoftEtherClient/THIRD_PARTY_NOTICES.md](https://github.com/hoang-rio/SoftEther-Android-Module/blob/main/THIRD_PARTY_NOTICES.md).
+* [**glide**](https://github.com/bumptech/glide) — Apache License, Version 2.0.
+
+Other third-party dependencies (AndroidX/Google/Firebase/Play services, Gson, Guava, Retrofit, MPAndroidChart, etc.) are declared in Gradle manifests and retain their respective licenses/terms.
 
 Made with ♥ and a lot of coffee by [hoangrio](https://github.com/hoang-rio)
