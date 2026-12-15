@@ -136,8 +136,6 @@
     <string name="license_softether_link" translatable="false">https://github.com/hoang-rio/SoftEther-Android-Module/blob/main/LICENSE</string>
     <string name="license_openssl_label" translatable="false">OpenSSL 3.6.5 (Apache-2.0)</string>
     <string name="license_openssl_link" translatable="false">https://github.com/openssl/openssl/blob/openssl-3.6.5/LICENSE.txt</string>
-    <string name="license_bouncycastle_label" translatable="false">Bouncy Castle (MIT-style)</string>
-    <string name="license_bouncycastle_link" translatable="false">https://www.bouncycastle.org/licence.html</string>
     <string name="license_full_notice_label" translatable="false">Full third-party notices (source / licenses)</string>
     <string name="license_full_notice_link" translatable="false">https://github.com/hoang-rio/vpngate-connector/blob/master/THIRD_PARTY_NOTICES.md</string>
     <string name="license">License</string>
