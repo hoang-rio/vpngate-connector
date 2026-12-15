@@ -153,8 +153,7 @@ dependencies {
         exclude group: 'com.google.android.gms', module: 'play-services-ads-lite'
     }
     // Start.io Ads
-    //noinspection GradleDynamicVersion
-    implementation 'io.start:admob-mediation:3.+'
+    implementation 'io.start:admob-mediation:3.0.1'
     //noinspection GradleDependency
     implementation('com.google.android.ump:user-messaging-platform:3.2.0') {
         version {

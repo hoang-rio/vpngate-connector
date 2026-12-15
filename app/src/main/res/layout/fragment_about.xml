@@ -118,4 +118,43 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:text="@string/license_softether_link" />
+    <TextView
+        style="@style/AppTheme.SubHeading"
+        android:layout_marginTop="10dp"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="@string/license_openssl_label" />
+    <TextView
+        android:layout_marginTop="5dp"
+        android:id="@+id/txt_github_link_openssl"
+        style="@style/AppTheme.Link"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="@string/license_openssl_link" />
+    <TextView
+        style="@style/AppTheme.SubHeading"
+        android:layout_marginTop="10dp"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="@string/license_bouncycastle_label" />
+    <TextView
+        android:layout_marginTop="5dp"
+        android:id="@+id/txt_github_link_bouncycastle"
+        style="@style/AppTheme.Link"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="@string/license_bouncycastle_link" />
+    <TextView
+        style="@style/AppTheme.SubHeading"
+        android:layout_marginTop="10dp"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="@string/license_full_notice_label" />
+    <TextView
+        android:layout_marginTop="5dp"
+        android:id="@+id/txt_github_link_full_notice"
+        style="@style/AppTheme.Link"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="@string/license_full_notice_link" />
 </LinearLayout>

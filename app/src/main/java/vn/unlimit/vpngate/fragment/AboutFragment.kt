@@ -38,6 +38,9 @@ class AboutFragment : Fragment(), View.OnClickListener {
         binding.txtGithubLinkGlide.setOnClickListener(this)
         binding.txtGithubLinkSstp.setOnClickListener(this)
         binding.txtGithubLinkSoftether.setOnClickListener(this)
+        binding.txtGithubLinkOpenssl.setOnClickListener(this)
+        binding.txtGithubLinkBouncycastle.setOnClickListener(this)
+        binding.txtGithubLinkFullNotice.setOnClickListener(this)
         return binding.root
     }
 
