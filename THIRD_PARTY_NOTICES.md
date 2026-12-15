@@ -17,7 +17,7 @@ This is a best-effort inventory based on manifests and bundled components in thi
 | SoftEther-Android-Module (original module code) | `SoftEtherClient/` (git submodule) | submodule `7310cb8` (`git@github.com:hoang-rio/SoftEther-Android-Module.git`) | Apache-2.0 | [SoftEtherClient/LICENSE](https://github.com/hoang-rio/SoftEther-Android-Module/blob/main/LICENSE) |
 | SoftEtherVPN_Stable (reference/embedded source) | `SoftEtherClient/SoftEtherVPN_Stable/` | v4.44-9807-rtm (per SoftEtherClient README) | Apache-2.0 | `SoftEtherClient/SoftEtherVPN_Stable/LICENSE` |
 | OpenSSL | `SoftEtherClient` prebuilt static libs (`libssl.a`, `libcrypto.a`) linked into native module | **3.6.5** (`OPENSSL_VERSION_TEXT "OpenSSL 3.6.5 29 Sep 2026"`, see `SoftEtherClient/src/main/cpp/openssl/include/openssl/opensslv.h`) | Apache-2.0 | [SoftEtherClient/src/main/cpp/openssl/LICENSE.txt](https://github.com/hoang-rio/SoftEther-Android-Module/blob/main/src/main/cpp/openssl/LICENSE.txt); upstream source https://github.com/openssl/openssl (tag `openssl-3.6.5`). No upstream NOTICE.txt file is present for this version. |
-| Bouncy Castle (`bcprov-jdk15on`) | `SoftEtherClient` Gradle dependency | 1.70 | Bouncy Castle Licence (MIT-style) | https://www.bouncycastle.org/licence.html |
+| Bouncy Castle (`bcprov-jdk18on`) | `SoftEtherClient` Gradle dependency | 1.87 | Bouncy Castle Licence (MIT-style) | https://www.bouncycastle.org/licence.html |
 
 ### OpenSSL binary provenance (distribution note)
 
@@ -43,7 +43,7 @@ The following are declared in Gradle manifests; their licenses/terms must be con
 - AndroidX preference-ktx/documentfile, Material Components, Kotlin stdlib, kotlinx-serialization-json (Apache-2.0, declared by upstream).
 
 ### SoftEtherClient (`SoftEtherClient/build.gradle`)
-- androidx.core:core-ktx, Bouncy Castle `bcprov-jdk15on`, kotlinx-coroutines-android (see table above / upstream).
+- androidx.core:core-ktx, Bouncy Castle `bcprov-jdk18on`, kotlinx-coroutines-android (see table above / upstream).
 
 ## Compliance actions still recommended
 

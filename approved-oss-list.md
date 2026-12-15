@@ -28,7 +28,7 @@ Baseline policy for VPN Gate Connector (this repository). This is a project work
 | SoftEther-Android-Module (`SoftEtherClient`) | submodule | Apache-2.0 | Approved | Keep `SoftEtherClient/LICENSE` and `THIRD_PARTY_NOTICES.md`. |
 | SoftEtherVPN_Stable reference | v4.44-9807-rtm | Apache-2.0 | Approved | Keep upstream LICENSE/notice. |
 | OpenSSL (bundled static libs) | 3.6.5 | Apache-2.0 | Approved with obligations | Bundled binaries: `SoftEtherClient/src/main/jniLibs/<abi>/lib{ssl,crypto}.a`. Keep `openssl/LICENSE.txt` + build provenance; no upstream NOTICE.txt for 3.6.5. |
-| Bouncy Castle `bcprov-jdk15on` | 1.70 | MIT-style (Bouncy Castle Licence) | Approved (legacy) | Plan upgrade to `bcprov-jdk18on`; verify compatibility. |
+| Bouncy Castle `bcprov-jdk18on` | 1.87 | MIT-style (Bouncy Castle Licence) | Approved | Upgraded from `bcprov-jdk15on:1.70` (legacy). No direct code usage found in SoftEtherClient; compile verified. |
 | Glide | 5.0.9 (declared) | BSD/Apache-2.0-style (Glide license) | Approved | Verify exact license/notice on version bumps. |
 | Gson / Guava / Retrofit / OkHttp / Okio | as resolved | Apache-2.0 | Approved | Standard JVM/Android deps. |
 | AndroidX / Jetpack / Material / Kotlin / kotlinx | as resolved | Apache-2.0 (mostly) | Approved | Verify any non-Apache exception on add/update. |
