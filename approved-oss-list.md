@@ -25,7 +25,7 @@ Baseline policy for VPN Gate Connector (this repository). This is a project work
 | VPN Gate Connector (this repo) | master / release tags | GPL-3.0 | Approved with obligations | Provide Corresponding Source for shipped releases (`f*`/`p*` tags). |
 | ics-openvpn code in `vpnLib` (modified) | upstream v0.7.69 base | Upstream GPL-2.0-or-later with OpenSSL/Apache linking exceptions; module distributed as GPL-3.0 | Approved with obligations | Preserve upstream notice: `vpnLib/doc/ICS-OPENVPN-LICENSE.txt`. Keep GPL notices in source. |
 | Open SSTP Client (`sstpClient`) | submodule `2a3b7db` | MIT | Approved | Keep `sstpClient/LICENSE`. |
-| SoftEther-Android-Module (`SoftEtherClient`) | submodule | Apache-2.0 | Approved | Keep `SoftEtherClient/LICENSE` and `THIRD_PARTY_NOTICES.md`. |
+| SoftEther-Android-Module (`SoftEtherClient`) | submodule | GPLv3 | Approved with obligations | Original module code under GPLv3; keep `SoftEtherClient/LICENSE` and `THIRD_PARTY_NOTICES.md`; third-party components (OpenSSL, SoftEtherVPN reference) remain under their own licenses. |
 | SoftEtherVPN_Stable reference (external, not bundled) | v4.44-9807-rtm | Apache-2.0 | Approved | Reference only; no submodule/binary distribution in app. |
 | OpenSSL (bundled static libs) | 3.6.5 | Apache-2.0 | Approved with obligations | Bundled binaries: `SoftEtherClient/src/main/jniLibs/<abi>/lib{ssl,crypto}.a`. Keep `openssl/LICENSE.txt` + build provenance; no upstream NOTICE.txt for 3.6.5. |
 | Bouncy Castle (`bcprov-jdk15on`/`jdk18on`) | removed | MIT-style (Bouncy Castle Licence) | Removed | Dependency was declared in SoftEtherClient but no Java/Kotlin usage was found; removed after compile verification. |

@@ -132,7 +132,7 @@
     <string name="license_glide_link" translatable="false">https://github.com/bumptech/glide/blob/master/LICENSE</string>
     <string name="license_sstp_label" translatable="false">Open SSTP Client for Android (MIT)</string>
     <string name="license_sstp_link" translatable="false">https://github.com/kittoku/Open-SSTP-Client/blob/main/LICENSE</string>
-    <string name="license_softether_label" translatable="false">SoftEther-Android-Module / SoftEtherVPN (Apache-2.0)</string>
+    <string name="license_softether_label" translatable="false">SoftEther-Android-Module (GPLv3) / SoftEtherVPN reference (Apache-2.0)</string>
     <string name="license_softether_link" translatable="false">https://github.com/hoang-rio/SoftEther-Android-Module/blob/main/LICENSE</string>
     <string name="license_openssl_label" translatable="false">OpenSSL 3.6.5 (Apache-2.0)</string>
     <string name="license_openssl_link" translatable="false">https://github.com/openssl/openssl/blob/openssl-3.6.5/LICENSE.txt</string>
