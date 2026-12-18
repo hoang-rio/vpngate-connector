@@ -46,8 +46,8 @@ android {
             dimension "tier"
             applicationId "vn.unlimit.vpngate"
             signingConfig signingConfigs.free
-            versionCode 145
-            versionName "2.4.1"
+            versionCode 146
+            versionName "2.4.2"
             firebaseAppDistribution {
                 artifactType = "AAB"
             }
@@ -57,8 +57,8 @@ android {
             dimension "tier"
             applicationId "vn.unlimit.vpngatepro"
             signingConfig signingConfigs.pro
-            versionCode 133
-            versionName "2.3.2"
+            versionCode 134
+            versionName "2.3.3"
         }
     }
 
@@ -111,28 +111,28 @@ kotlin {
     }
 }
 
-ext.glideVersion = '5.0.9'
+ext.glideVersion = '5.0.10'
 dependencies {
     implementation fileTree(include: ['*.jar', '*.so'], dir: 'libs')
     implementation 'androidx.appcompat:appcompat:1.8.0'
-    implementation 'androidx.core:core:1.19.0'
+    implementation 'androidx.core:core:1.20.0'
     implementation 'androidx.browser:browser:1.10.0'
-    implementation 'com.google.code.gson:gson:2.14.0'
+    implementation 'com.google.code.gson:gson:2.15.0'
     implementation 'androidx.legacy:legacy-support-v4:1.0.0'
     implementation("com.github.bumptech.glide:glide:$glideVersion@aar") {
         exclude group: "com.android.support"
         transitive = true
     }
-    implementation platform('com.google.firebase:firebase-bom:34.19.0')
+    implementation platform('com.google.firebase:firebase-bom:35.3.0')
     implementation 'com.google.firebase:firebase-messaging'
     implementation 'com.google.firebase:firebase-config'
     implementation 'com.google.firebase:firebase-analytics'
     // Add the Firebase Crashlytics SDK.
     implementation 'com.google.firebase:firebase-crashlytics'
     implementation 'com.google.android.play:app-update-ktx:2.1.0'
-    implementation 'com.google.guava:guava:33.7.1-android'
-    implementation 'androidx.navigation:navigation-fragment-ktx:2.9.8'
-    implementation 'androidx.navigation:navigation-ui-ktx:2.9.8'
+    implementation 'com.google.guava:guava:33.8.0-android'
+    implementation 'androidx.navigation:navigation-fragment-ktx:2.10.2'
+    implementation 'androidx.navigation:navigation-ui-ktx:2.10.2'
     implementation 'com.pixplicity.sharp:sharp:1.1.3@aar'
     implementation 'com.github.PhilJay:MPAndroidChart:v3.1.0'
     implementation 'androidx.preference:preference-ktx:1.2.1'
@@ -145,15 +145,15 @@ dependencies {
     androidTestImplementation 'androidx.test:rules:1.7.0'
     androidTestImplementation 'androidx.arch.core:core-testing:2.2.0'
     androidTestImplementation 'androidx.test.espresso:espresso-core:3.7.0'
-    implementation 'com.android.billingclient:billing-ktx:9.1.0'
+    implementation 'com.android.billingclient:billing-ktx:9.2.1'
     implementation "org.jetbrains.kotlin:kotlin-stdlib-jdk7:$kotlin_version"
-    implementation 'com.google.android.libraries.ads.mobile.sdk:ads-mobile-sdk:1.5.0'
+    implementation 'com.google.android.libraries.ads.mobile.sdk:ads-mobile-sdk:1.7.0'
     configurations.configureEach {
         exclude group: 'com.google.android.gms', module: 'play-services-ads'
         exclude group: 'com.google.android.gms', module: 'play-services-ads-lite'
     }
     // Start.io Ads
-    implementation 'io.start:admob-mediation:3.0.1'
+    implementation 'io.start:admob-mediation:3.2.0'
     //noinspection GradleDependency
     implementation('com.google.android.ump:user-messaging-platform:3.2.0') {
         version {
