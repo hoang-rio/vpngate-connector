@@ -239,6 +239,7 @@ class BuyDataFragment : Fragment(), View.OnClickListener, OnItemClickListener {
 
             override fun onBillingServiceDisconnected() {
                 isBillingDisconnected = true
+                isBillingReady = false
             }
         })
     }
@@ -296,7 +297,8 @@ class BuyDataFragment : Fragment(), View.OnClickListener, OnItemClickListener {
             // ProxyBillingActivity with a null PendingIntent, which crashes in
             // ProxyBillingActivity.onCreate() (PendingIntent.getIntentSender()
             // on null).
-            if (!isBillingReady) {
+            if (!isBillingReady || billingClient?.isReady != true) {
+                isBillingReady = false
                 Toast.makeText(
                     requireContext(),
                     getString(R.string.get_sku_list_error),
