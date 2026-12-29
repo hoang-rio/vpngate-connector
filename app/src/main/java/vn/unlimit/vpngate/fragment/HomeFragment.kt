@@ -3,14 +3,11 @@ package vn.unlimit.vpngate.fragment
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
 import android.util.Log
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.fragment.app.Fragment
-import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout.OnRefreshListener
@@ -57,7 +54,6 @@ class HomeFragment : Fragment(), OnRefreshListener, View.OnClickListener, OnItem
     private var dataUtil: DataUtil? = null
     private var isSearching = false
     private var mKeyword = ""
-    private var handler: Handler? = null
     private var mActivity: MainActivity? = null
     private var interstitialAd: InterstitialAd? = null
 
@@ -138,25 +134,11 @@ class HomeFragment : Fragment(), OnRefreshListener, View.OnClickListener, OnItem
         try {
             dataUtil = instance!!.dataUtil
             vpnGateListAdapter = VPNGateListAdapter(mContext!!)
-            val showNativeAd = dataUtil!!.hasAds() && 
+            val showNativeAd = dataUtil!!.hasAds() &&
                 FirebaseRemoteConfig.getInstance().getBoolean(getString(R.string.cfg_show_native_ad))
             vpnGateListAdapter!!.setHasAds(showNativeAd)
             vpnGateListAdapter!!.setAdUnitId(getString(R.string.admob_native_unit_id))
-            handler = Handler(Looper.getMainLooper())
             connectionListViewModel = (this.activity as MainActivity).connectionListViewModel
-            connectionListViewModel!!.isLoading.observe(this) { isLoading: Boolean? ->
-                if (!isLoading!!) {
-                    binding.lnSwipeRefresh.isRefreshing = false
-                    if (connectionListViewModel!!.vpnGateConnectionList.value != null) {
-                        onAPISuccess(connectionListViewModel!!.vpnGateConnectionList.value)
-                    }
-                }
-            }
-            connectionListViewModel!!.isError.observe(this) { isError: Boolean ->
-                if (isError) {
-                    onError("")
-                }
-            }
         } catch (e: Exception) {
             e.printStackTrace()
             Log.e(TAG, e.message, e)
@@ -181,40 +163,67 @@ class HomeFragment : Fragment(), OnRefreshListener, View.OnClickListener, OnItem
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        lifecycleScope.launch(Dispatchers.IO) {
-            if ("" != mActivity!!.sortProperty) {
-                mActivity!!.vpnGateConnectionList?.sort(
-                    mActivity!!.sortProperty,
-                    mActivity!!.sortType
-                )
-            } else {
-                mActivity!!.vpnGateConnectionList?.advancedFilter()
+        super.onViewCreated(view, savedInstanceState)
+        // Observe with viewLifecycleOwner so callbacks never touch a destroyed binding.
+        connectionListViewModel!!.isLoading.observe(viewLifecycleOwner) { isLoading: Boolean? ->
+            binding.lnSwipeRefresh.isRefreshing = isLoading == true
+            if (isLoading == false && connectionListViewModel!!.vpnGateConnectionList.value != null) {
+                onAPISuccess(connectionListViewModel!!.vpnGateConnectionList.value)
             }
-            val listSize = mActivity!!.vpnGateConnectionList?.size() ?: 0
+        }
+        connectionListViewModel!!.isError.observe(viewLifecycleOwner) { isError: Boolean ->
+            if (isError) {
+                onError("")
+            }
+        }
+        lifecycleScope.launch(Dispatchers.IO) {
+            val list = loadListFromDb(if (isSearching) mKeyword else null)
             withContext(Dispatchers.Main) {
-                vpnGateListAdapter!!.initialize(mActivity!!.vpnGateConnectionList)
-                updateEmptyState(listSize)
+                displayList(list)
             }
         }
     }
 
+    /**
+     * Always build a fresh snapshot from the committed Room DB rows. The shared
+     * ViewModel list can be concurrently filtered/sorted by other coroutines,
+     * so rendering from it directly can produce a stale/empty list even when DB
+     * has data.
+     */
+    private fun loadListFromDb(keyword: String? = null): VPNGateConnectionList {
+        val list = VPNGateConnectionList()
+        list.filter = mActivity?.vpnGateConnectionList?.filter
+        list.mKeyword = keyword
+        if ("" != mActivity!!.sortProperty) {
+            list.sort(mActivity!!.sortProperty, mActivity!!.sortType)
+        } else {
+            list.advancedFilter()
+        }
+        return list
+    }
+
+    private fun displayList(
+        list: VPNGateConnectionList?,
+        emptyTextRes: Int = R.string.no_server_available
+    ) {
+        val listSize = list?.size() ?: 0
+        vpnGateListAdapter!!.initialize(list)
+        if (listSize == 0) {
+            binding.txtEmpty.setText(emptyTextRes)
+            binding.txtEmpty.visibility = View.VISIBLE
+            binding.rcvConnection.visibility = View.GONE
+        } else {
+            binding.txtEmpty.visibility = View.GONE
+            binding.rcvConnection.visibility = View.VISIBLE
+        }
+    }
+
     fun advanceFilter(filter: VPNGateConnectionList.Filter?) {
+        mActivity!!.vpnGateConnectionList?.filter = filter
         lifecycleScope.launch(Dispatchers.IO) {
-            var vpnGateConnectionList = mActivity!!.vpnGateConnectionList!!.advancedFilter(filter)
-            if (isSearching && "" != mKeyword) {
-                vpnGateConnectionList = vpnGateConnectionList.filter(mKeyword)
-            }
-            val listSize = vpnGateConnectionList.size()
+            val list = loadListFromDb(if (isSearching && "" != mKeyword) mKeyword else null)
             withContext(Dispatchers.Main) {
-                if (listSize == 0) {
-                    binding.txtEmpty.setText(R.string.empty_filter_result)
-                    binding.txtEmpty.visibility = View.VISIBLE
-                    binding.rcvConnection.visibility = View.GONE
-                } else {
-                    binding.txtEmpty.visibility = View.GONE
-                    binding.rcvConnection.visibility = View.VISIBLE
-                }
-                vpnGateListAdapter!!.initialize(vpnGateConnectionList)
+                displayList(list, R.string.empty_filter_result)
             }
         }
     }
@@ -225,34 +234,18 @@ class HomeFragment : Fragment(), OnRefreshListener, View.OnClickListener, OnItem
      * @param keyword search keyword
      */
     fun filter(keyword: String) {
-        stopTask()
-        if (mActivity!!.vpnGateConnectionList == null) {
-            return
-        }
-        if ("" != keyword) {
-            mKeyword = keyword
-            isSearching = true
-            lifecycleScope.launch(Dispatchers.IO) {
-                val filterResult = mActivity!!.vpnGateConnectionList!!.filter(keyword)
-                withContext(Dispatchers.Main) {
-                    if (filterResult.size() == 0) {
-                        binding.txtEmpty.text = getString(R.string.empty_search_result, keyword)
-                        binding.txtEmpty.visibility = View.VISIBLE
-                        binding.rcvConnection.visibility = View.GONE
-                    } else {
-                        binding.txtEmpty.visibility = View.GONE
-                        binding.rcvConnection.visibility = View.VISIBLE
-                    }
+        mKeyword = keyword
+        isSearching = "" != keyword
+        lifecycleScope.launch(Dispatchers.IO) {
+            val filterResult = loadListFromDb(if ("" != keyword) keyword else null)
+            withContext(Dispatchers.Main) {
+                if (filterResult.size() == 0) {
+                    binding.txtEmpty.text = getString(R.string.empty_search_result, keyword)
+                    binding.txtEmpty.visibility = View.VISIBLE
+                    binding.rcvConnection.visibility = View.GONE
                     vpnGateListAdapter!!.initialize(filterResult)
-                }
-            }
-        } else {
-            binding.rcvConnection.visibility = View.VISIBLE
-            binding.txtEmpty.visibility = View.GONE
-            lifecycleScope.launch(Dispatchers.IO) {
-                val vpnGateConnectionList = mActivity!!.vpnGateConnectionList!!.advancedFilter()
-                withContext(Dispatchers.Main) {
-                    vpnGateListAdapter!!.initialize(vpnGateConnectionList)
+                } else {
+                    displayList(filterResult)
                 }
             }
         }
@@ -261,22 +254,9 @@ class HomeFragment : Fragment(), OnRefreshListener, View.OnClickListener, OnItem
     fun sort(property: String?, type: Int) {
         try {
             lifecycleScope.launch(Dispatchers.IO) {
-                if (mActivity!!.vpnGateConnectionList != null) {
-                    mActivity!!.vpnGateConnectionList!!.sort(property, type)
-                    if (isSearching) {
-                        val filterResult = mActivity!!.vpnGateConnectionList!!.filter(mKeyword)
-                        val listSize = filterResult.size()
-                        withContext(Dispatchers.Main) {
-                            vpnGateListAdapter!!.initialize(filterResult)
-                            updateEmptyState(listSize)
-                        }
-                    } else {
-                        val listSize = mActivity!!.vpnGateConnectionList!!.size()
-                        withContext(Dispatchers.Main) {
-                            vpnGateListAdapter!!.initialize(mActivity!!.vpnGateConnectionList)
-                            updateEmptyState(listSize)
-                        }
-                    }
+                val list = loadListFromDb(if (isSearching && "" != mKeyword) mKeyword else null)
+                withContext(Dispatchers.Main) {
+                    displayList(list)
                 }
             }
         } catch (e: Exception) {
@@ -285,34 +265,21 @@ class HomeFragment : Fragment(), OnRefreshListener, View.OnClickListener, OnItem
         }
     }
 
-    private fun stopTask() {
-        binding.lnSwipeRefresh.isEnabled = false
-        binding.lnSwipeRefresh.isRefreshing = false
-    }
-
     /**
      * Close search
      */
     fun closeSearch() {
         isSearching = false
-        if (mActivity!!.vpnGateConnectionList != null) {
-            mActivity!!.vpnGateConnectionList!!.mKeyword = null
-            lifecycleScope.launch(Dispatchers.IO) {
-                val vpnGateConnectionList = mActivity!!.vpnGateConnectionList!!.advancedFilter()
-                val listSize = vpnGateConnectionList.size()
-                withContext(Dispatchers.Main) {
-                    vpnGateListAdapter!!.initialize(vpnGateConnectionList)
-                    updateEmptyState(listSize)
-                }
+        mKeyword = ""
+        mActivity!!.vpnGateConnectionList?.mKeyword = null
+        lifecycleScope.launch(Dispatchers.IO) {
+            val list = loadListFromDb()
+            withContext(Dispatchers.Main) {
+                displayList(list)
             }
-        } else {
-            vpnGateListAdapter!!.initialize(mActivity!!.vpnGateConnectionList)
-            updateEmptyState(0)
         }
-        handler!!.postDelayed({
-            binding.lnSwipeRefresh.isEnabled = true
-            binding.lnSwipeRefresh.isRefreshing = false
-        }, 300)
+        binding.lnSwipeRefresh.isEnabled = true
+        binding.lnSwipeRefresh.isRefreshing = false
     }
 
     override fun onClick(view: View) {
@@ -359,35 +326,26 @@ class HomeFragment : Fragment(), OnRefreshListener, View.OnClickListener, OnItem
         binding.btnToTop.visibility = View.GONE
     }
 
-    private fun updateEmptyState(listSize: Int) {
-        if (listSize == 0) {
-            binding.txtEmpty.setText(R.string.no_server_available)
-            binding.txtEmpty.visibility = View.VISIBLE
-            binding.rcvConnection.visibility = View.GONE
-        } else {
-            binding.txtEmpty.visibility = View.GONE
-            binding.rcvConnection.visibility = View.VISIBLE
-        }
-    }
-
     override fun onRefresh() {
+        isSearching = false
+        mKeyword = ""
+        binding.lnSwipeRefresh.isEnabled = true
         connectionListViewModel?.getAPIData()
     }
 
     private fun onAPISuccess(o: Any?) {
+        if (o == null) {
+            binding.lnSwipeRefresh.isRefreshing = false
+            return
+        }
+        // A successful refresh supersedes any previous local search/filter text.
+        isSearching = false
+        mKeyword = ""
         lifecycleScope.launch(Dispatchers.IO) {
-            val vpnGateConnectionList = o as VPNGateConnectionList?
-            if ("" != mActivity!!.sortProperty) {
-                vpnGateConnectionList?.sort(
-                    mActivity!!.sortProperty,
-                    mActivity!!.sortType
-                )
-            }
-            val listSize = vpnGateConnectionList?.size() ?: 0
+            val list = loadListFromDb()
             withContext(Dispatchers.Main) {
-                mActivity!!.vpnGateConnectionList = vpnGateConnectionList
-                vpnGateListAdapter!!.initialize(vpnGateConnectionList)
-                updateEmptyState(listSize)
+                mActivity!!.vpnGateConnectionList = list
+                displayList(list)
                 binding.lnSwipeRefresh.isRefreshing = false
             }
         }
@@ -396,6 +354,7 @@ class HomeFragment : Fragment(), OnRefreshListener, View.OnClickListener, OnItem
     fun onError(error: String?) {
         try {
             binding.lnSwipeRefresh.isRefreshing = false
+            binding.lnSwipeRefresh.isEnabled = true
             val mainActivity = activity as MainActivity?
             mainActivity?.onError(error)
         } catch (e: Exception) {

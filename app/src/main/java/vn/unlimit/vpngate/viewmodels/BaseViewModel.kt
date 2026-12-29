@@ -19,6 +19,7 @@ import vn.unlimit.vpngate.R
 import vn.unlimit.vpngate.activities.paid.LoginActivity
 import vn.unlimit.vpngate.utils.PaidServerUtil
 import java.net.HttpURLConnection
+import java.util.concurrent.TimeUnit
 
 open class BaseViewModel(application: Application) : AndroidViewModel(application) {
     companion object {
@@ -51,9 +52,13 @@ open class BaseViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    private val httpClientBuilder: OkHttpClient.Builder = OkHttpClient.Builder().addInterceptor {
-        return@addInterceptor processRequest(it)
-    }
+    private val httpClientBuilder: OkHttpClient.Builder = OkHttpClient.Builder()
+        // Without an overall call timeout a stalled/hanging API response leaves
+        // isLoading = true forever and blocks all subsequent pull-to-refresh calls.
+        .callTimeout(30, TimeUnit.SECONDS)
+        .addInterceptor {
+            return@addInterceptor processRequest(it)
+        }
 
     var retrofit: Retrofit = Retrofit.Builder().baseUrl(
         FirebaseRemoteConfig.getInstance()

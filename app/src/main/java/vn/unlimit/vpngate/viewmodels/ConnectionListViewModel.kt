@@ -16,10 +16,12 @@ import vn.unlimit.vpngate.utils.DataUtil
 import java.io.BufferedReader
 import java.io.IOException
 import java.io.StringReader
+import java.util.concurrent.atomic.AtomicBoolean
 
 class ConnectionListViewModel(application: Application) : BaseViewModel(application) {
     companion object {
         const val TAG = "VPNGateViewModel"
+        private const val MAX_RETRY_COUNT = 1
     }
 
     var dataUtil: DataUtil = App.instance!!.dataUtil!!
@@ -28,7 +30,9 @@ class ConnectionListViewModel(application: Application) : BaseViewModel(applicat
     init {
         vpnGateConnectionList.value = dataUtil.connectionsCache
     }
-    private var isRetried = false
+    // Single-flight guard: isLoading.value lags behind postValue(), so it must not
+    // be used to prevent overlapping API/DB writes.
+    private val isFetching = AtomicBoolean(false)
     var isError: MutableLiveData<Boolean> = MutableLiveData(false)
     private val vpnGateApiService: VPNGateApiService = retrofit.create(VPNGateApiService::class.java)
 
@@ -63,46 +67,68 @@ class ConnectionListViewModel(application: Application) : BaseViewModel(applicat
     }
 
     fun getAPIData() {
-        if (isLoading.value == true) {
+        if (!isFetching.compareAndSet(false, true)) {
+            Log.d(TAG, "Skip getAPIData: another request is in flight")
             return
         }
-        Log.d(TAG, "Start vpnItem from API")
-        isLoading.postValue(true)
-        isError.postValue(false)
         viewModelScope.launch {
             try {
-                val connectionList: VPNGateConnectionList
-                val csvString: String
-                val version = if (!dataUtil.hasAds()) "pro" else null
-                val url =
-                    if (dataUtil.getBooleanSetting(DataUtil.INCLUDE_UDP_SERVER, true)) {
-                        FirebaseRemoteConfig.getInstance().getString("vpn_udp_api_v2")
-                    } else {
-                        dataUtil.baseUrl + "/api/iphone/"
+                Log.d(TAG, "Start vpnItem from API")
+                isLoading.value = true
+                isError.value = false
+                var connectionList: VPNGateConnectionList? = null
+                var retryCount = 0
+                while (retryCount <= MAX_RETRY_COUNT) {
+                    val version = if (!dataUtil.hasAds()) "pro" else null
+                    val url =
+                        if (dataUtil.getBooleanSetting(DataUtil.INCLUDE_UDP_SERVER, true)) {
+                            FirebaseRemoteConfig.getInstance().getString("vpn_udp_api_v2")
+                        } else {
+                            dataUtil.baseUrl + "/api/iphone/"
+                        }
+                    val csvString = vpnGateApiService.getCsvString(url, version)
+                    val parsed = getConnectionList(csvString)
+                    if (parsed.size() > 0) {
+                        connectionList = parsed
+                        break
                     }
-                csvString = vpnGateApiService.getCsvString(url, version)
-                connectionList = getConnectionList(csvString)
-                if (connectionList.size() == 0 && !isRetried) {
-                    isRetried = true
+                    if (retryCount == MAX_RETRY_COUNT) {
+                        break
+                    }
+                    retryCount++
                     dataUtil.setUseAlternativeServer(true)
-                    isLoading.postValue(false)
-                    getAPIData()
-                } else {
-                    vpnGateConnectionList.value = connectionList
+                    Log.w(TAG, "Empty CSV response, retry with alternative server")
+                }
+
+                // An empty response from the API is an upstream failure, not a real
+                // "no servers" state. Keep the persisted list/cache intact and let
+                // the error UI offer a retry instead of showing a fake empty screen.
+                if (connectionList == null || connectionList.size() == 0) {
+                    isError.value = true
+                    return@launch
+                }
+
+                withContext(Dispatchers.IO) {
                     val items = connectionList.toVPNGateItems()
-                    withContext(Dispatchers.IO) {
-                        App.instance!!.vpnGateItemDao.deleteAll()
-                        App.instance!!.vpnGateItemDao.insertAll(*items.toTypedArray())
-                        val itemCount = App.instance!!.vpnGateItemDao.count()
-                        Log.i(TAG, "Total item: ${items.size}. Total in database: $itemCount")
-                        dataUtil.connectionsCache = connectionList
+                    App.instance!!.vpnGateItemDao.deleteAll()
+                    App.instance!!.vpnGateItemDao.insertAll(*items.toTypedArray())
+                    val itemCount = App.instance!!.vpnGateItemDao.count()
+                    Log.i(TAG, "Total item: ${items.size}. Total in database: $itemCount")
+                    dataUtil.connectionsCache = connectionList
+                    // Publish a snapshot loaded from the committed DB rows so UI
+                    // observers always read exactly what is persisted on disk.
+                    val snapshot =
+                        VPNGateConnectionList().fromVPNGateItems(App.instance!!.vpnGateItemDao.getAll())
+                    withContext(Dispatchers.Main) {
+                        vpnGateConnectionList.value = snapshot
                     }
                 }
             } catch (e: Throwable) {
                 Log.e(TAG, "Got exception when get connection list", e)
                 isError.postValue(true)
             } finally {
-                isLoading.postValue(false)
+                isLoading.value = false
+                isFetching.set(false)
             }
         }
     }

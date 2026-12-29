@@ -13,12 +13,26 @@ import java.util.Locale
  */
 class VPNGateConnectionList : Parcelable {
     @JvmField
+    @Volatile
     var filter: Filter? = null
+    @Volatile
     var mKeyword: String? = null
+    // This instance is shared between ViewModel, Activity, Fragment and Adapter
+    // across IO and Main threads; all reads/writes of data must be synchronized.
     private var data: MutableList<VPNGateConnection>?
     private var vpnGateItemDao: VPNGateItemDao? = null
+    @Volatile
     private var sortField: String? = null
+    @Volatile
     private var sortType: Int? = null
+
+    private fun replaceData(items: List<VPNGateItem>?) {
+        val connections = items?.map { VPNGateConnection().fromVPNGateItem(it) } ?: emptyList()
+        synchronized(this) {
+            data!!.clear()
+            data!!.addAll(connections)
+        }
+    }
 
     constructor() {
         data = ArrayList()
@@ -37,9 +51,7 @@ class VPNGateConnectionList : Parcelable {
      */
     fun filter(inKeyword: String): VPNGateConnectionList {
         mKeyword = inKeyword
-        val result = vpnGateItemDao!!.filterAndSort(buildQuery())
-        clear()
-        result.forEach { data!!.add(VPNGateConnection().fromVPNGateItem(it)) }
+        replaceData(vpnGateItemDao?.filterAndSort(buildQuery()))
         return this
     }
 
@@ -52,22 +64,23 @@ class VPNGateConnectionList : Parcelable {
     }
 
     private fun getOrderQuery(): String {
-        if (sortField == null || sortField!!.isEmpty()) {
+        val field = sortField
+        if (field.isNullOrEmpty()) {
             return ""
         }
-        sortField = when (sortField) {
+        val column = when (field) {
             "COUNTRY" -> SortProperty.COUNTRY
             "SPEED" -> SortProperty.SPEED
             "PING" -> SortProperty.PING
             "SCORE" -> SortProperty.SCORE
             "UPTIME" -> SortProperty.UPTIME
             "SESSION" -> SortProperty.SESSION
-            else -> sortField
+            else -> field
         }
         if (sortType == ORDER.ASC) {
-            return " ORDER BY $sortField ASC"
+            return " ORDER BY $column ASC"
         }
-        return " ORDER BY $sortField DESC"
+        return " ORDER BY $column DESC"
     }
 
     /**
@@ -78,35 +91,37 @@ class VPNGateConnectionList : Parcelable {
      * @return
      */
     fun sort(property: String?, type: Int, skipProcessSort: Boolean = false) {
-        property.let {
-            sortField = property
-            sortType = type
-            if (skipProcessSort) {
-                return
-            }
-            val sortedData: List<VPNGateItem>? =
-                vpnGateItemDao?.filterAndSort(buildQuery())
-            this.clear()
-            sortedData!!.forEach { data!!.add(VPNGateConnection().fromVPNGateItem(it)) }
+        sortField = property
+        sortType = type
+        if (skipProcessSort) {
+            return
         }
+        replaceData(vpnGateItemDao?.filterAndSort(buildQuery()))
     }
 
+    @Synchronized
     fun add(vpnGateConnection: VPNGateConnection) {
         data!!.add(vpnGateConnection)
     }
 
+    @Synchronized
     fun clear() {
         data!!.clear()
     }
 
+    @Synchronized
     fun addAll(list: VPNGateConnectionList) {
-        data!!.addAll(list.data!!)
+        synchronized(list) {
+            data!!.addAll(list.data!!)
+        }
     }
 
+    @Synchronized
     fun get(index: Int): VPNGateConnection {
         return data!![index]
     }
 
+    @Synchronized
     fun size(): Int {
         return data!!.size
     }
@@ -189,11 +204,7 @@ class VPNGateConnectionList : Parcelable {
     }
 
     fun advancedFilter(): VPNGateConnectionList {
-        clear()
-        val filteredResult: List<VPNGateItem>? = vpnGateItemDao?.filterAndSort(buildQuery())
-        filteredResult?.forEach {
-            data!!.add(VPNGateConnection().fromVPNGateItem(it))
-        }
+        replaceData(vpnGateItemDao?.filterAndSort(buildQuery()))
         return this
     }
 
@@ -201,10 +212,12 @@ class VPNGateConnectionList : Parcelable {
         return 0
     }
 
+    @Synchronized
     override fun writeToParcel(out: Parcel, flags: Int) {
         out.writeTypedList(data)
     }
 
+    @Synchronized
     fun toVPNGateItems(): List<VPNGateItem> {
         val vpnGateItems = ArrayList<VPNGateItem>()
         data?.forEach {
@@ -215,6 +228,7 @@ class VPNGateConnectionList : Parcelable {
         return vpnGateItems
     }
 
+    @Synchronized
     fun fromVPNGateItems(vpnGateItems: List<VPNGateItem>): VPNGateConnectionList {
         data?.clear()
         vpnGateItems.forEach {

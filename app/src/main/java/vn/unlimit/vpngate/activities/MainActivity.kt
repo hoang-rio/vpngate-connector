@@ -429,6 +429,11 @@ class MainActivity : AppCompatActivity(), View.OnClickListener,
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        isInFront = true
+    }
+
     override fun onPause() {
         super.onPause()
         isInFront = false
