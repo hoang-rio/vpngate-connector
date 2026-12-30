@@ -105,19 +105,9 @@ class AppSelectionDialog : DialogFragment() {
 
     override fun onStart() {
         super.onStart()
-        val rootView = view ?: return
         val dialogWidth = (resources.displayMetrics.widthPixels * REGULAR_DIALOG_WIDTH_RATIO).toInt()
-        val screenHeight = resources.displayMetrics.heightPixels
-        rootView.measure(
-            View.MeasureSpec.makeMeasureSpec(dialogWidth, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
-        )
-        val desiredHeight = rootView.measuredHeight
-        if (desiredHeight <= screenHeight) {
-            dialog?.window?.setLayout(dialogWidth, ViewGroup.LayoutParams.WRAP_CONTENT)
-        } else {
-            dialog?.window?.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-        }
+        val dialogHeight = (resources.displayMetrics.heightPixels * 0.85f).toInt()
+        dialog?.window?.setLayout(dialogWidth, dialogHeight)
     }
 
     private fun getInstalledAppsSafe(): List<ExcludedApp> {
