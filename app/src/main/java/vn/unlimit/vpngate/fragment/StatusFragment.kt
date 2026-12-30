@@ -22,6 +22,49 @@ import android.widget.Toast
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.edit
 import androidx.core.net.toUri
 import androidx.fragment.app.Fragment
@@ -54,7 +97,6 @@ import vn.unlimit.vpngate.BuildConfig
 import vn.unlimit.vpngate.R
 import vn.unlimit.vpngate.activities.DetailActivity
 import vn.unlimit.vpngate.activities.MainActivity
-import vn.unlimit.vpngate.databinding.FragmentStatusBinding
 import vn.unlimit.vpngate.models.VPNGateConnection
 import vn.unlimit.vpngate.utils.DataUtil
 import vn.unlimit.vpngate.utils.NotificationUtil
@@ -97,7 +139,6 @@ class StatusFragment : Fragment(), View.OnClickListener, VpnStatus.StateListener
     private var vpnProfile: VpnProfile? = null
     private var mContext: Context? = null
     private var isFullScreenAdsLoaded = false
-    private lateinit var binding: FragmentStatusBinding
     private lateinit var excludeAppsManager: vn.unlimit.vpngate.utils.ExcludeAppsManager
     private lateinit var prefs: SharedPreferences
     private var adInitRunnable: Runnable? = null
@@ -110,6 +151,19 @@ class StatusFragment : Fragment(), View.OnClickListener, VpnStatus.StateListener
     private var lastOpenVpnDiffInBytes = 0L
     private var lastOpenVpnDiffOutBytes = 0L
 
+    // Compose UI state
+    private var uiStatusText by mutableStateOf("")
+    private var uiOnOffActivated by mutableStateOf(false)
+    private var uiOnOffEnabled by mutableStateOf(true)
+    private var uiCheckIpVisible by mutableStateOf(false)
+    private var uiExcludeAppsText by mutableStateOf("")
+    private var uiUploadSession by mutableStateOf("0 B")
+    private var uiUploadSpeed by mutableStateOf("0 B/s")
+    private var uiDownloadSession by mutableStateOf("0 B")
+    private var uiDownloadSpeed by mutableStateOf("0 B/s")
+    private var uiTotalUpload by mutableStateOf("0 B")
+    private var uiTotalDownload by mutableStateOf("0 B")
+
     private val isFreeConnected: Boolean
         get() = (checkStatus() || isSoftEtherConnected || isSSTPConnected) && !dataUtil!!.getBooleanSetting(DataUtil.IS_LAST_CONNECTED_PAID, false)
 
@@ -121,17 +175,11 @@ class StatusFragment : Fragment(), View.OnClickListener, VpnStatus.StateListener
         container: ViewGroup?,
         savedInstanceState: Bundle?
     ): View {
-        binding = FragmentStatusBinding.inflate(layoutInflater)
-        binding.btnOnOff.setOnClickListener(this)
-        binding.btnExcludeApps?.setOnClickListener(this)
-        binding.btnClearStatistics.setOnClickListener(this)
-        binding.txtCheckIp?.setOnClickListener(this)
-
         // Initialize exclude apps manager
         excludeAppsManager = vn.unlimit.vpngate.utils.ExcludeAppsManager(requireContext())
         excludeAppsManager.setCallback(object : vn.unlimit.vpngate.utils.ExcludeAppsManager.ExcludeAppsCallback {
             override fun updateButtonText(count: Int) {
-                binding.btnExcludeApps?.text = context?.getString(R.string.exclude_apps_text, count) ?: "Excluding $count app(s) from VPN"
+                uiExcludeAppsText = context?.getString(R.string.exclude_apps_text, count) ?: "Excluding $count app(s) from VPN"
             }
 
             override fun restartVpnIfRunning() {
@@ -174,7 +222,7 @@ class StatusFragment : Fragment(), View.OnClickListener, VpnStatus.StateListener
         loadAdMob()
         bindData()
         excludeAppsManager.updateExcludeAppsButtonText { text ->
-            binding.btnExcludeApps?.text = text
+            uiExcludeAppsText = text
         }
         initSSTP()
         onHiddenChanged(true)
@@ -183,7 +231,31 @@ class StatusFragment : Fragment(), View.OnClickListener, VpnStatus.StateListener
         SoftEtherVpnService.addStateListener(this)
         SoftEtherVpnService.addTrafficListener(this)
         SstpVpnService.addTrafficListener(this)
-        return binding.root
+
+        return ComposeView(requireContext()).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                vn.unlimit.vpngate.ui.theme.HubTheme {
+                    StatusScreenContent(
+                        statusText = uiStatusText,
+                        isActivated = uiOnOffActivated,
+                        isEnabled = uiOnOffEnabled,
+                        checkIpVisible = uiCheckIpVisible,
+                        excludeAppsText = uiExcludeAppsText,
+                        uploadSession = uiUploadSession,
+                        uploadSpeed = uiUploadSpeed,
+                        downloadSession = uiDownloadSession,
+                        downloadSpeed = uiDownloadSpeed,
+                        totalUpload = uiTotalUpload,
+                        totalDownload = uiTotalDownload,
+                        onOnOffClick = { handleOnOffClick() },
+                        onExcludeAppsClick = { handleExcludeAppsClick() },
+                        onClearStatisticsClick = { handleClearStatisticsClick() },
+                        onCheckIpClick = { handleCheckIpClick() }
+                    )
+                }
+            }
+        }
     }
 
     override fun onHiddenChanged(hidden: Boolean) {
@@ -211,16 +283,14 @@ class StatusFragment : Fragment(), View.OnClickListener, VpnStatus.StateListener
         try {
             mVpnGateConnection = dataUtil!!.lastVPNConnection
             if (isFreeConnected) {
-                binding.btnOnOff.isActivated = true
-                binding.txtStatus.text =
-                    String.format(resources.getString(R.string.tap_to_disconnect), connectionName)
+                uiOnOffActivated = true
+                uiStatusText = String.format(resources.getString(R.string.tap_to_disconnect), connectionName)
             } else if (mVpnGateConnection != null) {
-                binding.txtStatus.text =
-                    String.format(resources.getString(R.string.tap_to_connect_last), connectionName)
+                uiStatusText = String.format(resources.getString(R.string.tap_to_connect_last), connectionName)
             } else {
-                binding.btnOnOff.isActivated = false
-                binding.btnOnOff.isEnabled = false
-                binding.txtStatus.setText(R.string.no_last_vpn_server)
+                uiOnOffActivated = false
+                uiOnOffEnabled = false
+                uiStatusText = getString(R.string.no_last_vpn_server)
             }
             refreshTrafficMonitor()
         } catch (e: Exception) {
@@ -288,30 +358,35 @@ class StatusFragment : Fragment(), View.OnClickListener, VpnStatus.StateListener
 
 
     override fun onClick(view: View) {
-        if (view == binding.btnExcludeApps) {
-            // Open exclude apps manager
-            excludeAppsManager.openExcludeAppsManager(parentFragmentManager)
-        }
-        if (view == binding.btnClearStatistics) {
-            TotalTraffic.clearTotal(mContext)
-            Toast.makeText(context, "Statistics clear completed", Toast.LENGTH_SHORT).show()
-            binding.txtTotalUpload.text = OpenVPNService.humanReadableByteCount(0, false, resources)
-            binding.txtTotalDownload.text = OpenVPNService.humanReadableByteCount(0, false, resources)
-        }
-        if (view == binding.txtCheckIp) {
-            val params = Bundle()
-            params.putString("type", "check ip click")
-            params.putString("hostname", mVpnGateConnection?.calculateHostName ?: "")
-            params.putString("ip", mVpnGateConnection?.ip ?: "")
-            params.putString("country", mVpnGateConnection?.countryLong ?: "")
-            mContext?.let { FirebaseAnalytics.getInstance(it).logEvent("Click_Check_IP", params) }
-            val browserIntent = Intent(
-                Intent.ACTION_VIEW,
-                FirebaseRemoteConfig.getInstance().getString("vpn_check_ip_url").toUri()
-            )
-            startActivity(browserIntent)
-        }
-        if (view == binding.btnOnOff) {
+        // Compose handles clicks via dedicated handlers
+    }
+
+    private fun handleExcludeAppsClick() {
+        excludeAppsManager.openExcludeAppsManager(parentFragmentManager)
+    }
+
+    private fun handleClearStatisticsClick() {
+        TotalTraffic.clearTotal(mContext)
+        Toast.makeText(context, "Statistics clear completed", Toast.LENGTH_SHORT).show()
+        uiTotalUpload = OpenVPNService.humanReadableByteCount(0, false, resources)
+        uiTotalDownload = OpenVPNService.humanReadableByteCount(0, false, resources)
+    }
+
+    private fun handleCheckIpClick() {
+        val params = Bundle()
+        params.putString("type", "check ip click")
+        params.putString("hostname", mVpnGateConnection?.calculateHostName ?: "")
+        params.putString("ip", mVpnGateConnection?.ip ?: "")
+        params.putString("country", mVpnGateConnection?.countryLong ?: "")
+        mContext?.let { FirebaseAnalytics.getInstance(it).logEvent("Click_Check_IP", params) }
+        val browserIntent = Intent(
+            Intent.ACTION_VIEW,
+            FirebaseRemoteConfig.getInstance().getString("vpn_check_ip_url").toUri()
+        )
+        startActivity(browserIntent)
+    }
+
+    private fun handleOnOffClick() {
             if (mVpnGateConnection == null) {
                 return
             }
@@ -329,12 +404,12 @@ class StatusFragment : Fragment(), View.OnClickListener, VpnStatus.StateListener
                     if (checkStatus() || isSoftEtherConnected) {
                         stopVpn()
                         isConnecting = false
-                        binding.btnOnOff.isActivated = false
-                        binding.txtStatus.setText(R.string.disconnecting)
+                        uiOnOffActivated = false
+                        uiStatusText = getString(R.string.disconnecting)
                     } else {
                         startVpnSSTPService(ACTION_VPN_DISCONNECT)
-                        binding.btnOnOff.isActivated = false
-                        binding.txtStatus.setText(R.string.sstp_disconnecting)
+                        uiOnOffActivated = false
+                        uiStatusText = getString(R.string.sstp_disconnecting)
                     }
                 } else {
                     // Paid connected: disconnect paid and connect free
@@ -367,8 +442,8 @@ class StatusFragment : Fragment(), View.OnClickListener, VpnStatus.StateListener
                             showAds()
                             prepareVpn()
                         }
-                        binding.txtStatus.text = getString(R.string.connecting) + " " + connectionName
-                        binding.btnOnOff.isActivated = true
+                        uiStatusText = getString(R.string.connecting) + " " + connectionName
+                        uiOnOffActivated = true
                         isConnecting = true
                     }, 1000) // Wait 1 second for disconnection to complete
                 }
@@ -386,8 +461,8 @@ class StatusFragment : Fragment(), View.OnClickListener, VpnStatus.StateListener
                         else -> stopVpn()
                     }
                     isConnecting = false
-                    binding.btnOnOff.isActivated = false
-                    binding.txtStatus.text = getString(R.string.disconnecting)
+                    uiOnOffActivated = false
+                    uiStatusText = getString(R.string.disconnecting)
                 } else {
                 // No connected: create a new connect
                 val method = dataUtil!!.getStringSetting(DataUtil.LAST_CONNECT_METHOD, "openvpn")
@@ -407,8 +482,8 @@ class StatusFragment : Fragment(), View.OnClickListener, VpnStatus.StateListener
                         val useTcp = !dataUtil!!.getBooleanSetting(DataUtil.LAST_CONNECT_USE_UDP, false)
                         startSoftEtherConnection(useTcp)
                         
-                        binding.txtStatus.text = getString(R.string.connecting) + " " + connectionName
-                        binding.btnOnOff.isActivated = true
+                        uiStatusText = getString(R.string.connecting) + " " + connectionName
+                        uiOnOffActivated = true
                         isConnecting = true
                     }
                 } else {
@@ -422,14 +497,13 @@ class StatusFragment : Fragment(), View.OnClickListener, VpnStatus.StateListener
                         params.putString("country", mVpnGateConnection!!.countryLong)
                         FirebaseAnalytics.getInstance(mContext!!).logEvent("Connect_VPN", params)
                         prepareVpn()
-                        binding.txtStatus.text = getString(R.string.connecting) + " " + connectionName
-                        binding.btnOnOff.isActivated = true
+                        uiStatusText = getString(R.string.connecting) + " " + connectionName
+                        uiOnOffActivated = true
                         isConnecting = true
                     }
                 }
                 }
             }
-        }
     }
 
     private fun prepareVpn() {
@@ -610,23 +684,23 @@ class StatusFragment : Fragment(), View.OnClickListener, VpnStatus.StateListener
         lastOpenVpnDiffOutBytes = diffOut
         activity?.runOnUiThread {
             if (isFreeConnected && !isDetached && !isSoftEtherConnected && !isSSTPConnected) {
-                binding.txtDownloadSession.text =
+                uiDownloadSession =
                     OpenVPNService.humanReadableByteCount(`in`, false, resources)
-                binding.txtDownloadSpeed.text = OpenVPNService.humanReadableByteCount(
+                uiDownloadSpeed = OpenVPNService.humanReadableByteCount(
                     diffIn / OpenVPNManagement.mBytecountInterval,
                     true,
                     resources
                 )
-                binding.txtUploadSession.text =
+                uiUploadSession =
                     OpenVPNService.humanReadableByteCount(out, false, resources)
-                binding.txtUploadSpeed.text = OpenVPNService.humanReadableByteCount(
+                uiUploadSpeed = OpenVPNService.humanReadableByteCount(
                     diffOut / OpenVPNManagement.mBytecountInterval,
                     true,
                     resources
                 )
-                binding.txtTotalDownload.text =
+                uiTotalDownload =
                     OpenVPNService.humanReadableByteCount(TotalTraffic.inTotal, false, resources)
-                binding.txtTotalUpload.text =
+                uiTotalUpload =
                     OpenVPNService.humanReadableByteCount(TotalTraffic.outTotal, false, resources)
             }
         }
@@ -656,43 +730,43 @@ class StatusFragment : Fragment(), View.OnClickListener, VpnStatus.StateListener
 
     private fun renderSoftEtherTrafficSnapshot(snapshot: SoftEtherTrafficSnapshot) {
         TotalTraffic.getTotalTraffic(requireContext())
-        binding.txtDownloadSession.text =
+        uiDownloadSession =
             OpenVPNService.humanReadableByteCount(snapshot.inBytes, false, resources)
-        binding.txtDownloadSpeed.text =
+        uiDownloadSpeed =
             OpenVPNService.humanReadableByteCount(snapshot.inBytesPerSecond(), true, resources)
-        binding.txtUploadSession.text =
+        uiUploadSession =
             OpenVPNService.humanReadableByteCount(snapshot.outBytes, false, resources)
-        binding.txtUploadSpeed.text =
+        uiUploadSpeed =
             OpenVPNService.humanReadableByteCount(snapshot.outBytesPerSecond(), true, resources)
-        binding.txtTotalDownload.text =
+        uiTotalDownload =
             OpenVPNService.humanReadableByteCount(TotalTraffic.inTotal, false, resources)
-        binding.txtTotalUpload.text =
+        uiTotalUpload =
             OpenVPNService.humanReadableByteCount(TotalTraffic.outTotal, false, resources)
     }
 
     private fun renderSstpTrafficSnapshot(snapshot: SstpTrafficSnapshot) {
         TotalTraffic.getTotalTraffic(requireContext())
-        binding.txtDownloadSession.text =
+        uiDownloadSession =
             OpenVPNService.humanReadableByteCount(snapshot.inBytes, false, resources)
-        binding.txtDownloadSpeed.text =
+        uiDownloadSpeed =
             OpenVPNService.humanReadableByteCount(snapshot.inBytesPerSecond(), true, resources)
-        binding.txtUploadSession.text =
+        uiUploadSession =
             OpenVPNService.humanReadableByteCount(snapshot.outBytes, false, resources)
-        binding.txtUploadSpeed.text =
+        uiUploadSpeed =
             OpenVPNService.humanReadableByteCount(snapshot.outBytesPerSecond(), true, resources)
-        binding.txtTotalDownload.text =
+        uiTotalDownload =
             OpenVPNService.humanReadableByteCount(TotalTraffic.inTotal, false, resources)
-        binding.txtTotalUpload.text =
+        uiTotalUpload =
             OpenVPNService.humanReadableByteCount(TotalTraffic.outTotal, false, resources)
     }
 
     private fun resetSoftEtherTrafficViews() {
-        binding.txtDownloadSession.text = OpenVPNService.humanReadableByteCount(0, false, resources)
-        binding.txtDownloadSpeed.text = OpenVPNService.humanReadableByteCount(0, true, resources)
-        binding.txtUploadSession.text = OpenVPNService.humanReadableByteCount(0, false, resources)
-        binding.txtUploadSpeed.text = OpenVPNService.humanReadableByteCount(0, true, resources)
-        binding.txtTotalDownload.text = OpenVPNService.humanReadableByteCount(0, false, resources)
-        binding.txtTotalUpload.text = OpenVPNService.humanReadableByteCount(0, false, resources)
+        uiDownloadSession = OpenVPNService.humanReadableByteCount(0, false, resources)
+        uiDownloadSpeed = OpenVPNService.humanReadableByteCount(0, true, resources)
+        uiUploadSession = OpenVPNService.humanReadableByteCount(0, false, resources)
+        uiUploadSpeed = OpenVPNService.humanReadableByteCount(0, true, resources)
+        uiTotalDownload = OpenVPNService.humanReadableByteCount(0, false, resources)
+        uiTotalUpload = OpenVPNService.humanReadableByteCount(0, false, resources)
     }
 
     private fun refreshTrafficMonitor() {
@@ -722,25 +796,25 @@ class StatusFragment : Fragment(), View.OnClickListener, VpnStatus.StateListener
     }
 
     private fun renderOpenVpnTrafficSnapshot() {
-        binding.txtDownloadSession.text =
+        uiDownloadSession =
             OpenVPNService.humanReadableByteCount(lastOpenVpnInBytes, false, resources)
-        binding.txtDownloadSpeed.text =
+        uiDownloadSpeed =
             OpenVPNService.humanReadableByteCount(
                 lastOpenVpnDiffInBytes / OpenVPNManagement.mBytecountInterval,
                 true,
                 resources
             )
-        binding.txtUploadSession.text =
+        uiUploadSession =
             OpenVPNService.humanReadableByteCount(lastOpenVpnOutBytes, false, resources)
-        binding.txtUploadSpeed.text =
+        uiUploadSpeed =
             OpenVPNService.humanReadableByteCount(
                 lastOpenVpnDiffOutBytes / OpenVPNManagement.mBytecountInterval,
                 true,
                 resources
             )
-        binding.txtTotalDownload.text =
+        uiTotalDownload =
             OpenVPNService.humanReadableByteCount(TotalTraffic.inTotal, false, resources)
-        binding.txtTotalUpload.text =
+        uiTotalUpload =
             OpenVPNService.humanReadableByteCount(TotalTraffic.outTotal, false, resources)
     }
 
@@ -788,23 +862,23 @@ class StatusFragment : Fragment(), View.OnClickListener, VpnStatus.StateListener
             try {
                 // Don't override status text if SSTP is connected or if it's a paid connection
                 if (!isSSTPConnected && !isSoftEtherConnected && !dataUtil!!.getBooleanSetting(DataUtil.IS_LAST_CONNECTED_PAID, false)) {
-                    binding.txtStatus.text = VpnStatus.getLastCleanLogMessage(mContext)
+                    uiStatusText = VpnStatus.getLastCleanLogMessage(mContext)
                 }
                 dataUtil!!.setBooleanSetting(DataUtil.USER_ALLOWED_VPN, true)
                 when (status) {
                     ConnectionStatus.LEVEL_CONNECTED -> {
                         if (dataUtil!!.getBooleanSetting(DataUtil.IS_LAST_CONNECTED_PAID, false)) {
                             // Connected via paid server, treat as disconnected state
-                            binding.btnOnOff.isActivated = false
-                            binding.txtStatus.text =
+                            uiOnOffActivated = false
+                            uiStatusText =
                                 String.format(getString(R.string.tap_to_connect_last), connectionName)
-                            binding.txtCheckIp?.visibility = View.INVISIBLE
+                            uiCheckIpVisible = false
                         } else {
-                            binding.btnOnOff.isActivated = true
+                            uiOnOffActivated = true
                             isConnecting = false
                             isAuthFailed = false
-                            binding.txtStatus.text = getString(R.string.connected_to, connectionName)
-                            binding.txtCheckIp?.visibility = View.VISIBLE
+                            uiStatusText = getString(R.string.connected_to, connectionName)
+                            uiCheckIpVisible = true
                             val isStartUpDetail =
                                 dataUtil!!.getIntSetting(DataUtil.SETTING_STARTUP_SCREEN, 0) == 0
                             OpenVPNService.setNotificationActivityClass(if (isStartUpDetail) DetailActivity::class.java else MainActivity::class.java)
@@ -817,26 +891,26 @@ class StatusFragment : Fragment(), View.OnClickListener, VpnStatus.StateListener
                     )
 
                     ConnectionStatus.LEVEL_NOTCONNECTED -> if (!isConnecting && !isAuthFailed && !isSSTPConnected && !isSoftEtherConnected) {
-                        binding.btnOnOff.isActivated = false
-                        binding.txtStatus.text =
+                        uiOnOffActivated = false
+                        uiStatusText =
                             String.format(getString(R.string.tap_to_connect_last), connectionName)
-                        binding.txtCheckIp?.visibility = View.INVISIBLE
+                        uiCheckIpVisible = false
                     }
 
                     ConnectionStatus.LEVEL_AUTH_FAILED -> {
                         isAuthFailed = true
-                        binding.btnOnOff.isActivated = false
+                        uiOnOffActivated = false
                         val params = Bundle()
                         params.putString("ip", mVpnGateConnection!!.ip)
                         params.putString("hostname", mVpnGateConnection!!.calculateHostName)
                         params.putString("country", mVpnGateConnection!!.countryLong)
                         FirebaseAnalytics.getInstance(mContext!!).logEvent("Connect_Error", params)
-                        binding.txtStatus.text = resources.getString(R.string.vpn_auth_failure)
-                        binding.txtCheckIp?.visibility = View.INVISIBLE
+                        uiStatusText = resources.getString(R.string.vpn_auth_failure)
+                        uiCheckIpVisible = false
                         isConnecting = false
                     }
 
-                    else -> binding.txtCheckIp?.visibility = View.INVISIBLE
+                    else -> uiCheckIpVisible = false
                 }
             } catch (e: Exception) {
                 Log.e(TAG, "Status update error", e)
@@ -945,9 +1019,9 @@ class StatusFragment : Fragment(), View.OnClickListener, VpnStatus.StateListener
                 SoftEtherVpnService.STATE_CONNECTED -> {
                     isSoftEtherConnected = true
                     isConnecting = false
-                    binding.btnOnOff.isActivated = true
-                    binding.txtStatus.text = String.format(getString(R.string.tap_to_disconnect), connectionName)
-                    binding.txtCheckIp?.visibility = View.VISIBLE
+                    uiOnOffActivated = true
+                    uiStatusText = String.format(getString(R.string.tap_to_disconnect), connectionName)
+                    uiCheckIpVisible = true
                     onSoftEtherTrafficUpdated(SoftEtherVpnService.currentTrafficSnapshot)
                 }
                 SoftEtherVpnService.STATE_DISCONNECTED, SoftEtherVpnService.STATE_ERROR -> {
@@ -955,40 +1029,40 @@ class StatusFragment : Fragment(), View.OnClickListener, VpnStatus.StateListener
                     isConnecting = false
                     refreshTrafficMonitor()
                     if (!isAnyConnected) {
-                        binding.btnOnOff.isActivated = false
-                        binding.txtStatus.text = String.format(getString(R.string.tap_to_connect_last), connectionName)
-                        binding.txtCheckIp?.visibility = View.INVISIBLE
+                        uiOnOffActivated = false
+                        uiStatusText = String.format(getString(R.string.tap_to_connect_last), connectionName)
+                        uiCheckIpVisible = false
                     }
                 }
                 SoftEtherVpnService.STATE_CONNECTING -> {
                     isConnecting = true
-                    binding.btnOnOff.isActivated = true
-                    binding.txtStatus.text = getString(R.string.softether_connecting)
+                    uiOnOffActivated = true
+                    uiStatusText = getString(R.string.softether_connecting)
                 }
                 SoftEtherVpnService.STATE_TLS_HANDSHAKE -> {
                     isConnecting = true
-                    binding.btnOnOff.isActivated = true
-                    binding.txtStatus.text = getString(R.string.softether_tls_handshake)
+                    uiOnOffActivated = true
+                    uiStatusText = getString(R.string.softether_tls_handshake)
                 }
                 SoftEtherVpnService.STATE_PROTOCOL_HANDSHAKE -> {
                     isConnecting = true
-                    binding.btnOnOff.isActivated = true
-                    binding.txtStatus.text = getString(R.string.softether_protocol_handshake)
+                    uiOnOffActivated = true
+                    uiStatusText = getString(R.string.softether_protocol_handshake)
                 }
                 SoftEtherVpnService.STATE_AUTHENTICATING -> {
                     isConnecting = true
-                    binding.btnOnOff.isActivated = true
-                    binding.txtStatus.text = getString(R.string.softether_authenticating)
+                    uiOnOffActivated = true
+                    uiStatusText = getString(R.string.softether_authenticating)
                 }
                 SoftEtherVpnService.STATE_SESSION_SETUP -> {
                     isConnecting = true
-                    binding.btnOnOff.isActivated = true
-                    binding.txtStatus.text = getString(R.string.softether_session_setup)
+                    uiOnOffActivated = true
+                    uiStatusText = getString(R.string.softether_session_setup)
                 }
                 SoftEtherVpnService.STATE_DISCONNECTING -> {
                     isConnecting = false // Disconnecting is not "connecting"
-                    binding.btnOnOff.isActivated = false
-                    binding.txtStatus.text = getString(R.string.softether_disconnecting)
+                    uiOnOffActivated = false
+                    uiStatusText = getString(R.string.softether_disconnecting)
                 }
             }
         }
@@ -1002,12 +1076,12 @@ class StatusFragment : Fragment(), View.OnClickListener, VpnStatus.StateListener
                     val newState = prefs.getBoolean(OscPrefKey.ROOT_STATE.toString(), false)
                     if (!newState) {
                         if (isSSTPConnectOrDisconnecting) {
-                            binding.txtStatus.setText(R.string.sstp_disconnected)
+                            uiStatusText = getString(R.string.sstp_disconnected)
                         } else {
-                            binding.txtStatus.setText(R.string.sstp_disconnected_by_error)
+                            uiStatusText = getString(R.string.sstp_disconnected_by_error)
                         }
                         isSSTPConnected = false
-                        binding.txtCheckIp?.visibility = View.INVISIBLE
+                        uiCheckIpVisible = false
                         bindData()
                         refreshTrafficMonitor()
                     }
@@ -1019,15 +1093,15 @@ class StatusFragment : Fragment(), View.OnClickListener, VpnStatus.StateListener
                     if ("" != connectedIp) {
                         if (dataUtil!!.getBooleanSetting(DataUtil.IS_LAST_CONNECTED_PAID, false)) {
                             // Paid SSTP connected, treat as disconnected state
-                            binding.txtStatus.text =
+                            uiStatusText =
                                 String.format(getString(R.string.tap_to_connect_last), connectionName)
-                            binding.btnOnOff.isActivated = false
-                            binding.txtCheckIp?.visibility = View.INVISIBLE
+                            uiOnOffActivated = false
+                            uiCheckIpVisible = false
                         } else {
-                            binding.txtStatus.text = getString(R.string.sstp_connected, connectedIp)
+                            uiStatusText = getString(R.string.sstp_connected, connectedIp)
                             isSSTPConnected = true
-                            binding.btnOnOff.isActivated = true
-                            binding.txtCheckIp?.visibility = View.VISIBLE
+                            uiOnOffActivated = true
+                            uiCheckIpVisible = true
                             onSstpTrafficUpdated(SstpVpnService.currentTrafficSnapshot)
                         }
                     }
@@ -1043,14 +1117,14 @@ class StatusFragment : Fragment(), View.OnClickListener, VpnStatus.StateListener
             if (connectedIp!!.isNotEmpty()) {
                 if (dataUtil!!.getBooleanSetting(DataUtil.IS_LAST_CONNECTED_PAID, false)) {
                     // Paid SSTP was already connected, treat as disconnected
-                    binding.txtStatus.text = String.format(getString(R.string.tap_to_connect_last), connectionName)
-                    binding.btnOnOff.isActivated = false
-                    binding.txtCheckIp?.visibility = View.INVISIBLE
+                    uiStatusText = String.format(getString(R.string.tap_to_connect_last), connectionName)
+                    uiOnOffActivated = false
+                    uiCheckIpVisible = false
                     isSSTPConnected = false  // Treat as not connected
                 } else {
-                    binding.txtStatus.text = getString(R.string.sstp_connected, connectedIp)
-                    binding.btnOnOff.isActivated = true
-                    binding.txtCheckIp?.visibility = View.VISIBLE
+                    uiStatusText = getString(R.string.sstp_connected, connectedIp)
+                    uiOnOffActivated = true
+                    uiCheckIpVisible = true
                     refreshTrafficMonitor()
                 }
             }
@@ -1129,8 +1203,8 @@ class StatusFragment : Fragment(), View.OnClickListener, VpnStatus.StateListener
             putString(OscPrefKey.SSL_PORT.toString(), mVpnGateConnection!!.tcpPort.toString())
             putStringSet(OscPrefKey.ROUTE_EXCLUDED_APPS.toString(), excludedPackageNames)
         }
-        binding.btnOnOff.isActivated = true
-        binding.txtStatus.setText(R.string.sstp_connecting)
+        uiOnOffActivated = true
+        uiStatusText = getString(R.string.sstp_connecting)
         startVpnSSTPService(ACTION_VPN_CONNECT)
     }
 
@@ -1173,8 +1247,146 @@ class StatusFragment : Fragment(), View.OnClickListener, VpnStatus.StateListener
             params.putString("type", "cancel MS-SSTP")
             FirebaseAnalytics.getInstance(mContext!!).logEvent("Cancel_Via_SSTP", params)
             startVpnSSTPService(ACTION_VPN_DISCONNECT)
-            binding.btnOnOff.isActivated = false
-            binding.txtStatus.setText(R.string.sstp_disconnecting)
+            uiOnOffActivated = false
+            uiStatusText = getString(R.string.sstp_disconnecting)
+        }
+    }
+}
+
+
+@Composable
+private fun StatusScreenContent(
+    statusText: String,
+    isActivated: Boolean,
+    isEnabled: Boolean,
+    checkIpVisible: Boolean,
+    excludeAppsText: String,
+    uploadSession: String,
+    uploadSpeed: String,
+    downloadSession: String,
+    downloadSpeed: String,
+    totalUpload: String,
+    totalDownload: String,
+    onOnOffClick: () -> Unit,
+    onExcludeAppsClick: () -> Unit,
+    onClearStatisticsClick: () -> Unit,
+    onCheckIpClick: () -> Unit,
+) {
+    val accent = if (isActivated) Color(0xFF1B8F4A) else MaterialTheme.colorScheme.primary
+    val actionLabel = if (isActivated) stringResource(R.string.disconnect) else stringResource(R.string.connect_to_this_server)
+
+    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Spacer(Modifier.height(8.dp))
+
+            Box(
+                modifier = Modifier
+                    .size(150.dp)
+                    .clip(CircleShape)
+                    .background(if (isEnabled) accent else accent.copy(alpha = 0.4f))
+                    .clickable(enabled = isEnabled, onClick = onOnOffClick),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Image(
+                        painter = painterResource(id = R.drawable.ic_power_blue),
+                        contentDescription = null,
+                        modifier = Modifier.size(42.dp),
+                        colorFilter = ColorFilter.tint(Color.White)
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = actionLabel,
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                }
+            }
+
+            Text(
+                text = statusText,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                textAlign = TextAlign.Center,
+                color = if (isActivated) accent else MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold
+            )
+
+            if (checkIpVisible) {
+                OutlinedButton(onClick = onCheckIpClick) {
+                    Text(stringResource(R.string.check_ip))
+                }
+            }
+
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+            ) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = stringResource(R.string.traffic_session),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        StatTile(stringResource(R.string.uploaded_data), "$uploadSpeed\n$uploadSession", Modifier.weight(1f))
+                        StatTile(stringResource(R.string.downloaded_data), "$downloadSpeed\n$downloadSession", Modifier.weight(1f))
+                    }
+                }
+            }
+
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+            ) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = stringResource(R.string.total_traffic),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                        OutlinedButton(onClick = onClearStatisticsClick) {
+                            Text(stringResource(R.string.clear_statistics))
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        StatTile(stringResource(R.string.uploaded_data), totalUpload, Modifier.weight(1f))
+                        StatTile(stringResource(R.string.downloaded_data), totalDownload, Modifier.weight(1f))
+                    }
+                }
+            }
+
+            OutlinedButton(onClick = onExcludeAppsClick, modifier = Modifier.fillMaxWidth()) {
+                Text(excludeAppsText.ifEmpty { stringResource(R.string.exclude_apps_text, 0) })
+            }
+
+            Spacer(Modifier.height(8.dp))
+        }
+    }
+}
+
+@Composable
+private fun StatTile(label: String, value: String, modifier: Modifier = Modifier) {
+    Card(
+        modifier = modifier,
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Column(Modifier.padding(12.dp)) {
+            Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(4.dp))
+            Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
         }
     }
 }
