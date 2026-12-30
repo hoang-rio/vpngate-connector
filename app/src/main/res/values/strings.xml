@@ -1,6 +1,6 @@
 <resources>
     <string name="app_name" translatable="false">VPN Gate Connector</string>
-    <string name="home" translatable="false">Home</string>
+    <string name="home">Home</string>
     <string name="paid_server">Paid Server</string>
     <string name="navigation_drawer_open">Open drawer</string>
     <string name="navigation_drawer_close">Close drawer</string>
@@ -413,4 +413,63 @@
     <string name="softether_session_setup">Establishing SoftEther session…</string>
     <string name="softether_disconnecting">Disconnecting SoftEther…</string>
     <string name="error_unknown">An unknown error occurred. Please try again.</string>
+
+    <!-- Prototype gallery (debug-only) -->
+    <string name="proto_gallery_title">UI Prototype Gallery</string>
+    <string name="proto_style_hub">Hub</string>
+    <string name="proto_style_clean">Clean M3</string>
+    <string name="proto_style_compact">Compact Pro</string>
+    <string name="proto_nav_bottom">Bottom nav</string>
+    <string name="proto_nav_drawer">Drawer</string>
+    <string name="proto_switcher_s1">S1: Segmented</string>
+    <string name="proto_switcher_s2">S2: Top pill</string>
+    <string name="proto_screen_list">Server list</string>
+    <string name="proto_screen_status">Connection</string>
+    <string name="proto_screen_detail">Server detail</string>
+    <string name="proto_screen_settings">Settings</string>
+    <string name="proto_screen_paid_home">Paid home</string>
+    <string name="proto_controls">Prototype Settings</string>
+    <string name="proto_dark_mode">Dark mode</string>
+    <string name="proto_locale">Locale (VI/EN)</string>
+    <string name="proto_tab_servers">Servers</string>
+    <string name="proto_tab_connect">Connect</string>
+    <string name="proto_tab_settings">Settings</string>
+    <string name="proto_tab_home">Home</string>
+    <string name="proto_tab_personal">Personal</string>
+    <string name="proto_free_server">Free Server</string>
+    <string name="proto_paid_server">Paid Server</string>
+    <string name="proto_search_hint">Search country, city, IP...</string>
+    <string name="proto_filter">Filter</string>
+    <string name="proto_sort_ping">Ping</string>
+    <string name="proto_sort_speed">Speed</string>
+    <string name="proto_sort_score">Score</string>
+    <string name="proto_ad_label">Ad (mock)</string>
+    <string name="proto_connected">Connected</string>
+    <string name="proto_connecting">Connecting...</string>
+    <string name="proto_disconnected">Disconnected</string>
+    <string name="proto_connect">Connect</string>
+    <string name="proto_disconnect">Disconnect</string>
+    <string name="proto_tap_to_connect">Tap to connect</string>
+    <string name="proto_current_server">Current server</string>
+    <string name="proto_session">Session</string>
+    <string name="proto_download">Download</string>
+    <string name="proto_upload">Upload</string>
+    <string name="proto_copy_ip">Copy IP</string>
+    <string name="proto_protocol">Protocol</string>
+    <string name="proto_advanced">Advanced info</string>
+    <string name="proto_uptime">Uptime</string>
+    <string name="proto_sessions">Sessions</string>
+    <string name="proto_owner">Owner</string>
+    <string name="proto_data_remaining">Data remaining</string>
+    <string name="proto_buy_data">Buy data</string>
+    <string name="proto_history">History</string>
+    <string name="proto_expires">Expires</string>
+    <string name="proto_usage_chart">Usage (last 7 days)</string>
+    <string name="proto_recent_sessions">Recent sessions</string>
+    <string name="proto_status_label">Status</string>
+    <string name="proto_latency">Latency</string>
+    <string name="proto_all">All</string>
+    <string name="proto_open_drawer">Open menu</string>
+    <string name="proto_close_drawer">Close menu</string>
+    <string name="proto_mock_note">Prototype only — mock data, no real VPN</string>
 </resources>

@@ -20,19 +20,43 @@ import android.view.inputmethod.EditorInfo
 import android.widget.EditText
 import android.widget.RelativeLayout
 import android.widget.Toast
+import androidx.appcompat.widget.SearchView
 import androidx.preference.PreferenceManager
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.SystemBarStyle
+import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.appcompat.app.ActionBarDrawerToggle
 import androidx.appcompat.app.AppCompatActivity
-import androidx.appcompat.widget.SearchView
 import androidx.core.net.toUri
-import androidx.core.view.GravityCompat
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.updateLayoutParams
-import androidx.core.view.updatePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.stringResource
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.commit
 import androidx.lifecycle.ViewModelProvider
@@ -41,7 +65,6 @@ import com.google.android.libraries.ads.mobile.sdk.banner.AdView
 import com.google.android.libraries.ads.mobile.sdk.banner.BannerAdEventCallback
 import com.google.android.libraries.ads.mobile.sdk.banner.BannerAdRequest
 import com.google.android.libraries.ads.mobile.sdk.common.LoadAdError
-import com.google.android.material.navigation.NavigationView
 import com.google.android.ump.ConsentInformation
 import com.google.android.ump.ConsentRequestParameters
 import com.google.android.ump.FormError
@@ -72,22 +95,23 @@ import vn.unlimit.vpngate.models.VPNGateConnectionList
 import vn.unlimit.vpngate.provider.BaseProvider
 import vn.unlimit.vpngate.utils.DataUtil
 import vn.unlimit.vpngate.utils.DataUtil.Companion.isOnline
-import vn.unlimit.vpngate.utils.InsetUtils
+import vn.unlimit.vpngate.ui.components.ContextSwitchPill
+import vn.unlimit.vpngate.ui.components.HubTopAppBar
+import vn.unlimit.vpngate.ui.theme.HubTheme
+import vn.unlimit.vpngate.ui.theme.HubUiContext
 import vn.unlimit.vpngate.utils.PaidServerUtil
 import kittoku.osc.preference.OscPrefKey
 import vn.unlimit.vpngate.viewmodels.ConnectionListViewModel
 import java.util.Objects
 import java.util.concurrent.atomic.AtomicBoolean
 
-class MainActivity : AppCompatActivity(), View.OnClickListener,
-    NavigationView.OnNavigationItemSelectedListener {
+class MainActivity : AppCompatActivity(), View.OnClickListener {
     private val isMobileAdsInitializeCalled = AtomicBoolean(false)
     var connectionListViewModel: ConnectionListViewModel? = null
     var isLoading: Boolean = false
     var doubleBackToExitPressedOnce: Boolean = false
     private var selectedMenuItem: MenuItem? = null
     private var dataUtil: DataUtil? = null
-    private var drawerToggle: ActionBarDrawerToggle? = null
     private var currentUrl: String? = ""
     private var currentFragmentTag: String? = null
     var sortProperty: String? = ""
@@ -100,6 +124,15 @@ class MainActivity : AppCompatActivity(), View.OnClickListener,
     private var adView: AdView? = null
     private var isInFront = false
     private lateinit var binding: ActivityMainBinding
+    private var selectedFreeTab by mutableStateOf(FreeTab.SERVER_LIST)
+    private var statusTabVisible by mutableStateOf(false)
+    private var privacyGate by mutableStateOf(false)
+    private var hasActiveFilter by mutableStateOf(false)
+    private var searchExpanded by mutableStateOf(false)
+    private var searchQuery by mutableStateOf("")
+    private var showMoreMenu by mutableStateOf(false)
+
+    private enum class FreeTab { SERVER_LIST, STATUS, SETTINGS }
     private val broadcastReceiver: BroadcastReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             val action = intent.action ?: return
@@ -166,51 +199,9 @@ class MainActivity : AppCompatActivity(), View.OnClickListener,
         }
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
-        val initialToolbarTop = binding.toolbar.paddingTop
-        val initialToolbarLeft = binding.toolbar.paddingLeft
-        val initialToolbarRight = binding.toolbar.paddingRight
-        val initialFrameLeft = binding.frameContent.paddingLeft
-        val initialFrameRight = binding.frameContent.paddingRight
-        val initialFrameTopMargin = (binding.frameContent.layoutParams as RelativeLayout.LayoutParams).topMargin
-        val initialAdBottom = binding.adContainerHome.paddingBottom
-        val initialNavBottom = binding.navMain.paddingBottom
-        val drawerHeaderView = binding.navMain.getHeaderView(0)
-        val initialDrawerHeaderHeight = drawerHeaderView.layoutParams.height
-        val initialDrawerHeaderTop = drawerHeaderView.paddingTop
-        ViewCompat.setOnApplyWindowInsetsListener(binding.activityMainDrawer) { _, windowInsets ->
-            val insets = InsetUtils.getSystemBarsInsets(windowInsets)
-            binding.toolbar.updatePadding(
-                left = initialToolbarLeft + insets.left,
-                top = initialToolbarTop + insets.top,
-                right = initialToolbarRight + insets.right
-            )
-            binding.frameContent.updatePadding(
-                left = initialFrameLeft + insets.left,
-                right = initialFrameRight + insets.right
-            )
-            binding.frameContent.updateLayoutParams<RelativeLayout.LayoutParams> {
-                topMargin = initialFrameTopMargin + insets.top
-            }
-            binding.adContainerHome.updatePadding(bottom = initialAdBottom + insets.bottom)
-            binding.navMain.updatePadding(bottom = initialNavBottom + insets.bottom)
-            drawerHeaderView.updateLayoutParams<ViewGroup.LayoutParams> {
-                height = initialDrawerHeaderHeight + insets.top
-            }
-            drawerHeaderView.updatePadding(top = initialDrawerHeaderTop)
-            windowInsets
-        }
-        ViewCompat.requestApplyInsets(binding.activityMainDrawer)
-        setSupportActionBar(binding.toolbar)
         binding.incError.lnError.setOnClickListener(this)
-        drawerToggle = ActionBarDrawerToggle(
-            this,
-            binding.activityMainDrawer,
-            binding.toolbar,
-            R.string.navigation_drawer_open,
-            R.string.navigation_drawer_close
-        )
-        binding.activityMainDrawer.addDrawerListener(drawerToggle!!)
-        binding.navMain.setNavigationItemSelectedListener(this)
+        setupComposeShell()
+        setupSearchBar()
         sortProperty = dataUtil!!.getStringSetting(SORT_PROPERTY_KEY, "")
         sortType = dataUtil!!.getIntSetting(SORT_TYPE_KEY, VPNGateConnectionList.ORDER.ASC)
         paidServerUtil = instance!!.paidServerUtil!!
@@ -226,15 +217,8 @@ class MainActivity : AppCompatActivity(), View.OnClickListener,
         } else {
             registerReceiver(broadcastReceiver, filter)
         }
-        try {
-            supportActionBar!!.setDisplayHomeAsUpEnabled(true)
-            supportActionBar!!.setHomeButtonEnabled(true)
-        } catch (ex: Exception) {
-            Log.e(TAG, "Got exception handle support action bar", ex)
-        }
         if (!dataUtil!!.hasAds()) {
             hideAdContainer()
-            binding.navMain.menu.setGroupVisible(R.id.menu_top, false)
         }
 
         checkUMP()
@@ -248,6 +232,7 @@ class MainActivity : AppCompatActivity(), View.OnClickListener,
         } else {
             hideAdContainer()
         }
+        setupComposeShell()
         addBackPressedHandler()
         lifecycleScope.launch(Dispatchers.IO) {
             disallowLoadHome =
@@ -259,12 +244,293 @@ class MainActivity : AppCompatActivity(), View.OnClickListener,
         }
     }
 
+    private fun updateSearchBarVisibility() {
+        val show = !privacyGate && selectedFreeTab == FreeTab.SERVER_LIST
+        binding.composeSearchBar.visibility = if (show) android.view.View.VISIBLE else android.view.View.GONE
+    }
+
+    private fun setupSearchBar() {
+        binding.composeSearchBar.setContent {
+            HubTheme(context = HubUiContext.FREE) {
+                if (!privacyGate && selectedFreeTab == FreeTab.SERVER_LIST) {
+                    androidx.compose.material3.Surface(
+                        tonalElevation = 1.dp,
+                        color = androidx.compose.material3.MaterialTheme.colorScheme.surface
+                    ) {
+                        OutlinedTextField(
+                            value = searchQuery,
+                            onValueChange = { onSearchQueryChanged(it) },
+                            modifier = androidx.compose.ui.Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 8.dp),
+                            singleLine = true,
+                            placeholder = { Text(stringResource(R.string.search_hint), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
+                            leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                            trailingIcon = {
+                                if (searchQuery.isNotEmpty()) {
+                                    IconButton(onClick = { closeSearch() }) {
+                                        Icon(Icons.Filled.Clear, contentDescription = stringResource(R.string.close))
+                                    }
+                                }
+                            },
+                            shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp)
+                        )
+                    }
+                }
+            }
+        }
+        updateSearchBarVisibility()
+    }
+
+    private fun setupComposeShell() {
+        binding.composeTopBar.setContent {
+            HubTheme(context = HubUiContext.FREE) {
+                val title = if (privacyGate) {
+                    stringResource(R.string.privacy_policy_title)
+                } else {
+                    when (selectedFreeTab) {
+                        FreeTab.SERVER_LIST -> stringResource(R.string.app_name)
+                        FreeTab.STATUS -> stringResource(R.string.status)
+                        FreeTab.SETTINGS -> stringResource(R.string.setting)
+                    }
+                }
+                HubTopAppBar(
+                    title = title,
+                    context = HubUiContext.FREE,
+                    actions = {
+                        if (!privacyGate) {
+                            Box {
+                                IconButton(onClick = { showMoreMenu = true }) {
+                                    Icon(Icons.Filled.MoreVert, contentDescription = null)
+                                }
+                                DropdownMenu(expanded = showMoreMenu, onDismissRequest = { showMoreMenu = false }) {
+                                    if (selectedFreeTab == FreeTab.SERVER_LIST) {
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(R.string.sort)) },
+                                            onClick = {
+                                                showMoreMenu = false
+                                                openSortDialog()
+                                            }
+                                        )
+                                        DropdownMenuItem(
+                                            text = {
+                                                val label = if (hasActiveFilter) stringResource(R.string.filter) + " •" else stringResource(R.string.filter)
+                                                Text(label)
+                                            },
+                                            onClick = {
+                                                showMoreMenu = false
+                                                openFilterDialog()
+                                            }
+                                        )
+                                    }
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.help)) },
+                                        onClick = {
+                                            showMoreMenu = false
+                                            selectedFreeTab = FreeTab.SETTINGS
+                                            replaceFragment("help")
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.about)) },
+                                        onClick = {
+                                            showMoreMenu = false
+                                            selectedFreeTab = FreeTab.SETTINGS
+                                            replaceFragment("about")
+                                        }
+                                    )
+                                    if (dataUtil?.hasAds() == true) {
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(R.string.get_pro_version)) },
+                                            onClick = {
+                                                showMoreMenu = false
+                                                openGetPro()
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                            ContextSwitchPill(
+                                label = stringResource(R.string.paid_server),
+                                onClick = { openPaidServerContext() }
+                            )
+                        }
+                    }
+                )
+            }
+        }
+        binding.composeBottomNav.setContent {
+            HubTheme(context = HubUiContext.FREE) {
+                if (!privacyGate) {
+                    NavigationBar {
+                        NavigationBarItem(
+                            selected = selectedFreeTab == FreeTab.SERVER_LIST,
+                            onClick = { onFreeTabSelected(FreeTab.SERVER_LIST) },
+                            icon = { Icon(Icons.Filled.Home, contentDescription = null) },
+                            label = { Text(stringResource(R.string.home)) }
+                        )
+                        NavigationBarItem(
+                            selected = selectedFreeTab == FreeTab.STATUS,
+                            onClick = { onFreeTabSelected(FreeTab.STATUS) },
+                            icon = { Icon(Icons.Filled.Info, contentDescription = null) },
+                            label = { Text(stringResource(R.string.status)) },
+                            enabled = statusTabVisible
+                        )
+                        NavigationBarItem(
+                            selected = selectedFreeTab == FreeTab.SETTINGS,
+                            onClick = { onFreeTabSelected(FreeTab.SETTINGS) },
+                            icon = { Icon(Icons.Filled.Settings, contentDescription = null) },
+                            label = { Text(stringResource(R.string.setting)) }
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    private fun openSortDialog() {
+        val sortBottomSheetDialog = SortBottomSheetDialog.newInstance(sortProperty, sortType)
+        sortBottomSheetDialog.setOnApplyClickListener(object : SortBottomSheetDialog.OnApplyClickListener {
+            override fun onApplyClick(sortProperty: String?, sortType: Int) {
+                if (dataUtil!!.hasAds()) {
+                    Toast.makeText(applicationContext, getText(R.string.feature_available_in_pro), Toast.LENGTH_LONG).show()
+                    return
+                }
+                this@MainActivity.sortProperty = sortProperty
+                this@MainActivity.sortType = sortType
+                dataUtil!!.setStringSetting(SORT_PROPERTY_KEY, this@MainActivity.sortProperty)
+                dataUtil!!.setIntSetting(SORT_TYPE_KEY, this@MainActivity.sortType)
+                val currentFragment = supportFragmentManager.findFragmentByTag(HomeFragment::class.java.name) as HomeFragment?
+                if (currentFragment != null) {
+                    val params = Bundle()
+                    params.putString("property", this@MainActivity.sortProperty)
+                    params.putString("type", if (this@MainActivity.sortType == VPNGateConnectionList.ORDER.ASC) "ASC" else "DESC")
+                    FirebaseAnalytics.getInstance(applicationContext).logEvent("Sort", params)
+                    currentFragment.sort(this@MainActivity.sortProperty, this@MainActivity.sortType)
+                }
+            }
+        })
+        if (!isFinishing) {
+            sortBottomSheetDialog.show(supportFragmentManager, SortBottomSheetDialog.TAG)
+        }
+    }
+
+    private fun openFilterDialog() {
+        if (vpnGateConnectionList == null) return
+        val filterBottomSheetDialog = newInstance(vpnGateConnectionList!!.filter)
+        filterBottomSheetDialog.onButtonClickListener = object : OnButtonClickListener {
+            override fun onButtonClick(filter: VPNGateConnectionList.Filter?) {
+                hasActiveFilter = filter != null
+                val homeFragment = supportFragmentManager.findFragmentByTag(HomeFragment::class.java.name) as HomeFragment?
+                if (homeFragment != null && vpnGateConnectionList != null) {
+                    val params = Bundle()
+                    params.putString("filterObj", Gson().toJson(filter))
+                    FirebaseAnalytics.getInstance(applicationContext).logEvent("Filter", params)
+                    vpnGateConnectionList!!.filter = filter
+                    homeFragment.advanceFilter(filter)
+                }
+            }
+        }
+        if (!isFinishing) {
+            filterBottomSheetDialog.show(supportFragmentManager, FilterBottomSheetDialog.TAG)
+        }
+    }
+
+    private fun onSearchQueryChanged(newText: String) {
+        searchQuery = newText
+        val currentFragment = supportFragmentManager.findFragmentByTag(HomeFragment::class.java.name) as HomeFragment?
+        if (currentFragment != null) {
+            val params = Bundle()
+            params.putString(FirebaseAnalytics.Param.SEARCH_TERM, newText)
+            FirebaseAnalytics.getInstance(applicationContext).logEvent(FirebaseAnalytics.Event.SEARCH, params)
+            currentFragment.filter(newText)
+        }
+    }
+
+    private fun closeSearch() {
+        searchExpanded = false
+        searchQuery = ""
+        val currentFragment = supportFragmentManager.findFragmentByTag(HomeFragment::class.java.name) as HomeFragment?
+        currentFragment?.closeSearch()
+    }
+
+    private fun openGetPro() {
+        if (dataUtil?.hasAds() == true && dataUtil?.hasProInstalled() == true) {
+            val launchIntent = packageManager.getLaunchIntentForPackage("vn.unlimit.vpngatepro")
+            if (launchIntent != null) {
+                startActivity(launchIntent)
+            }
+            finish()
+            return
+        }
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, "market://details?id=vn.unlimit.vpngatepro".toUri()))
+        } catch (ex: ActivityNotFoundException) {
+            try {
+                startActivity(Intent(Intent.ACTION_VIEW, "https://play.google.com/store/apps/details?id=vn.unlimit.vpngatepro".toUri()))
+            } catch (_: ActivityNotFoundException) {
+                // No activity to handle this action
+            }
+        }
+    }
+
+    private fun openPaidServerContext() {
+        if (paidServerUtil?.isLoggedIn() == true) {
+            val intentPaidServer = Intent(this, PaidServerActivity::class.java)
+            startActivity(intentPaidServer)
+            finish()
+        } else {
+            val intentLogin = Intent(this, LoginActivity::class.java)
+            startActivity(intentLogin)
+            // Do not finish MainActivity here: keep back-stack so user can return.
+        }
+    }
+
+    private fun onFreeTabSelected(tab: FreeTab) {
+        if (tab != FreeTab.SERVER_LIST && (searchExpanded || searchQuery.isNotEmpty())) {
+            closeSearch()
+        }
+        when (tab) {
+            FreeTab.SERVER_LIST -> {
+                selectedFreeTab = tab
+                if (vpnGateConnectionList == null || vpnGateConnectionList!!.size() == 0) {
+                    callDataServer()
+                }
+                replaceFragment("home")
+                disallowLoadHome = false
+            }
+
+            FreeTab.STATUS -> {
+                val prefs = PreferenceManager.getDefaultSharedPreferences(this)
+                val sstpHostName = prefs.getString(OscPrefKey.HOME_HOSTNAME.toString(), "")
+                val isOpenVPNFreeConnected = dataUtil!!.lastVPNConnection != null
+                val isSSTPFreeConnected = !sstpHostName.isNullOrEmpty() && !dataUtil!!.getBooleanSetting(DataUtil.IS_LAST_CONNECTED_PAID, false)
+                if (!isOpenVPNFreeConnected && !isSSTPFreeConnected) {
+                    Toast.makeText(
+                        applicationContext,
+                        getString(R.string.connect_one_warning),
+                        Toast.LENGTH_LONG
+                    ).show()
+                    return
+                }
+                selectedFreeTab = tab
+                replaceFragment("status")
+                disallowLoadHome = true
+            }
+
+            FreeTab.SETTINGS -> {
+                selectedFreeTab = tab
+                replaceFragment("setting")
+            }
+        }
+    }
+
     private fun checkStatusMenu() {
         val prefs = PreferenceManager.getDefaultSharedPreferences(this)
         val sstpHostName = prefs.getString(OscPrefKey.HOME_HOSTNAME.toString(), "")
         val isOpenVPNFreeConnected = dataUtil!!.lastVPNConnection != null
         val isSSTPFreeConnected = !sstpHostName.isNullOrEmpty() && !dataUtil!!.getBooleanSetting(DataUtil.IS_LAST_CONNECTED_PAID, false)
-        binding.navMain.menu.findItem(R.id.nav_status).isVisible = isOpenVPNFreeConnected || isSSTPFreeConnected
+        statusTabVisible = isOpenVPNFreeConnected || isSSTPFreeConnected
     }
 
     private fun checkUMP() {
@@ -365,16 +631,21 @@ class MainActivity : AppCompatActivity(), View.OnClickListener,
     private fun initState() {
         checkStatusMenu()
         if (!dataUtil!!.isAcceptedPrivacyPolicy) {
+            privacyGate = true
+            updateSearchBarVisibility()
             replaceFragment("privacy-policy")
             return
         }
+        privacyGate = false
+        updateSearchBarVisibility()
         if (dataUtil!!.getIntSetting(
                 DataUtil.SETTING_STARTUP_SCREEN,
                 0
             ) == 1 && dataUtil!!.lastVPNConnection != null
         ) {
+            selectedFreeTab = FreeTab.STATUS
+            updateSearchBarVisibility()
             replaceFragment("status")
-            binding.navMain.menu.findItem(R.id.nav_status).setChecked(true)
             return
         }
         val targetFragment = intent.getStringExtra(TARGET_FRAGMENT)
@@ -457,13 +728,10 @@ class MainActivity : AppCompatActivity(), View.OnClickListener,
 
     override fun onPostCreate(savedInstanceState: Bundle?) {
         super.onPostCreate(savedInstanceState)
-        // Sync the toggle state after onRestoreInstanceState has occurred.
-        drawerToggle!!.syncState()
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        drawerToggle!!.onConfigurationChanged(newConfig)
     }
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
@@ -549,9 +817,6 @@ class MainActivity : AppCompatActivity(), View.OnClickListener,
     }
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        if (drawerToggle!!.onOptionsItemSelected(item)) {
-            return true
-        }
         if (isLoading) {
             Toast.makeText(
                 this,
@@ -614,8 +879,7 @@ class MainActivity : AppCompatActivity(), View.OnClickListener,
             filterBottomSheetDialog.onButtonClickListener =
                 object : OnButtonClickListener {
                     override fun onButtonClick(filter: VPNGateConnectionList.Filter?) {
-                        mMenu!!.findItem(R.id.action_filter)
-                            .setIcon(if (filter == null) R.drawable.ic_filter_white else R.drawable.ic_filter_active_white)
+                        hasActiveFilter = filter != null
                         val homeFragment = supportFragmentManager.findFragmentByTag(
                             HomeFragment::class.java.name
                         ) as HomeFragment?
@@ -648,115 +912,6 @@ class MainActivity : AppCompatActivity(), View.OnClickListener,
     }
 
     @SuppressLint("NonConstantResourceId")
-    override fun onNavigationItemSelected(menuItem: MenuItem): Boolean {
-        if (!dataUtil!!.isAcceptedPrivacyPolicy) {
-            Toast.makeText(this, getText(R.string.must_accept_privacy_policy), Toast.LENGTH_LONG)
-                .show()
-            return true
-        }
-        selectedMenuItem = menuItem
-        disallowLoadHome = true
-        val params = Bundle()
-        params.putString("title", Objects.requireNonNull(menuItem.title).toString())
-        FirebaseAnalytics.getInstance(applicationContext).logEvent("Drawer_Select", params)
-        when (menuItem.itemId) {
-            R.id.nav_get_pro -> {
-                if (dataUtil!!.hasAds() && dataUtil!!.hasProInstalled()) {
-                    val launchIntent =
-                        packageManager.getLaunchIntentForPackage("vn.unlimit.vpngatepro")
-                    if (launchIntent != null) {
-                        startActivity(launchIntent) //null pointer check in case package name was not found
-                    }
-                    finish()
-                } else {
-                    try {
-                        startActivity(
-                            Intent(
-                                Intent.ACTION_VIEW,
-                                "market://details?id=vn.unlimit.vpngatepro".toUri()
-                            )
-                        )
-                    } catch (ex: ActivityNotFoundException) {
-                        try {
-                            startActivity(
-                                Intent(
-                                    Intent.ACTION_VIEW,
-                                    "https://play.google.com/store/apps/details?id=vn.unlimit.vpngatepro".toUri()
-                                )
-                            )
-                        } catch (exception: ActivityNotFoundException) {
-                            // No activity to handle this action
-                            Log.e(
-                                TAG,
-                                "Got exception when handle onNavigationItemSelected",
-                                exception
-                            )
-                        }
-                    }
-                }
-                return false
-            }
-
-            R.id.nav_home -> {
-                if (vpnGateConnectionList == null || vpnGateConnectionList!!.size() == 0) {
-                    callDataServer()
-                }
-                Log.d(TAG, "replaceFragment when click menu")
-                replaceFragment("home")
-                disallowLoadHome = false
-            }
-
-            R.id.nav_paid_server -> {
-                if (paidServerUtil!!.isLoggedIn()) {
-                    val intentPaidServer = Intent(this, PaidServerActivity::class.java)
-                    startActivity(intentPaidServer)
-                    finish()
-                } else {
-                    val intentLogin = Intent(this, LoginActivity::class.java)
-                    startActivity(intentLogin)
-                    finish()
-                }
-            }
-
-            R.id.nav_status -> {
-                val prefs = PreferenceManager.getDefaultSharedPreferences(this)
-                val sstpHostName = prefs.getString(OscPrefKey.HOME_HOSTNAME.toString(), "")
-                val isOpenVPNFreeConnected = dataUtil!!.lastVPNConnection != null
-                val isSSTPFreeConnected = !sstpHostName.isNullOrEmpty() && !dataUtil!!.getBooleanSetting(DataUtil.IS_LAST_CONNECTED_PAID, false)
-                if (!isOpenVPNFreeConnected && !isSSTPFreeConnected) {
-                    Toast.makeText(
-                        applicationContext,
-                        getString(R.string.connect_one_warning),
-                        Toast.LENGTH_LONG
-                    ).show()
-                    return false
-                }
-                replaceFragment("status")
-            }
-
-            R.id.nav_setting -> {
-                replaceFragment("setting")
-                stopRequest()
-            }
-
-            R.id.nav_about -> {
-                replaceFragment("about")
-                stopRequest()
-            }
-
-            R.id.nav_help -> {
-                replaceFragment("help")
-                stopRequest()
-            }
-
-            else -> {}
-        }
-        binding.navMain.setCheckedItem(menuItem.itemId)
-        binding.toolbar.collapseActionView()
-        binding.activityMainDrawer.closeDrawers()
-        return true
-    }
-
     private fun stopRequest() {
         try {
             binding.incError.lnError.visibility = View.GONE
@@ -827,7 +982,7 @@ class MainActivity : AppCompatActivity(), View.OnClickListener,
                             tag
                         ) ?: AboutFragment()
                         title = resources.getString(R.string.about)
-                        binding.navMain.setCheckedItem(R.id.nav_about)
+                        selectedFreeTab = FreeTab.SETTINGS
                     }
 
                     else -> {}
@@ -886,31 +1041,26 @@ class MainActivity : AppCompatActivity(), View.OnClickListener,
     private fun addBackPressedHandler() {
         onBackPressedDispatcher.addCallback(object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                val startUpUrl = if (dataUtil!!.getIntSetting(
-                        DataUtil.SETTING_STARTUP_SCREEN,
-                        0
-                    ) == 0
-                ) "home" else "status"
-                if (startUpUrl == currentUrl) {
-                    if (doubleBackToExitPressedOnce) {
-                        this@MainActivity.finish()
-                        return
-                    }
-                    doubleBackToExitPressedOnce = true
-                    Toast.makeText(
-                        this@MainActivity,
-                        resources.getString(R.string.press_back_again_to_exit),
-                        Toast.LENGTH_SHORT
-                    ).show()
-                    Handler(mainLooper).postDelayed({ doubleBackToExitPressedOnce = false }, 2000)
-                } else {
-                    if (vpnGateConnectionList == null) {
+                if (selectedFreeTab != FreeTab.SERVER_LIST) {
+                    selectedFreeTab = FreeTab.SERVER_LIST
+                    disallowLoadHome = false
+                    if (vpnGateConnectionList == null || vpnGateConnectionList!!.size() == 0) {
                         callDataServer()
                     }
-                    binding.navMain.setCheckedItem(R.id.nav_home)
-                    replaceFragment(startUpUrl)
+                    replaceFragment("home")
+                    return
                 }
-                binding.activityMainDrawer.closeDrawer(GravityCompat.START)
+                if (doubleBackToExitPressedOnce) {
+                    this@MainActivity.finish()
+                    return
+                }
+                doubleBackToExitPressedOnce = true
+                Toast.makeText(
+                    this@MainActivity,
+                    resources.getString(R.string.press_back_again_to_exit),
+                    Toast.LENGTH_SHORT
+                ).show()
+                Handler(mainLooper).postDelayed({ doubleBackToExitPressedOnce = false }, 2000)
             }
         })
     }
@@ -939,10 +1089,7 @@ class MainActivity : AppCompatActivity(), View.OnClickListener,
             lifecycleScope.launch {
                 connectionListViewModel!!.vpnGateConnectionList.value = inVpnGateConnectionList
                 withContext(Dispatchers.Main) {
-                    if (mMenu != null) {
-                        mMenu!!.findItem(R.id.action_filter)
-                            .setIcon(if (inVpnGateConnectionList?.filter != null) R.drawable.ic_filter_active_white else R.drawable.ic_filter_white)
-                    }
+                    hasActiveFilter = inVpnGateConnectionList?.filter != null
                 }
             }
         }

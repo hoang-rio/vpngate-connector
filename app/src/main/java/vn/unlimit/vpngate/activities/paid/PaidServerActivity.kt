@@ -4,7 +4,6 @@ import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
 import android.os.Handler
-import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Toast
@@ -12,26 +11,37 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.stringResource
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePadding
 import androidx.lifecycle.ViewModelProvider
-import androidx.navigation.findNavController
+import androidx.navigation.NavController
 import androidx.navigation.fragment.NavHostFragment
-import androidx.navigation.ui.AppBarConfiguration
-import androidx.navigation.ui.setupActionBarWithNavController
-import androidx.navigation.ui.setupWithNavController
-import com.google.android.material.bottomnavigation.BottomNavigationView
 import com.google.common.base.Strings
 import vn.unlimit.vpngate.App
 import vn.unlimit.vpngate.R
 import vn.unlimit.vpngate.activities.MainActivity
 import vn.unlimit.vpngate.databinding.ActivityPaidServerBinding
 import vn.unlimit.vpngate.provider.BaseProvider
-import vn.unlimit.vpngate.utils.NotificationUtil
+import vn.unlimit.vpngate.ui.components.ContextSwitchPill
+import vn.unlimit.vpngate.ui.components.HubTopAppBar
+import vn.unlimit.vpngate.ui.theme.HubTheme
+import vn.unlimit.vpngate.ui.theme.HubUiContext
 import vn.unlimit.vpngate.utils.InsetUtils
+import vn.unlimit.vpngate.utils.NotificationUtil
 import vn.unlimit.vpngate.utils.PaidServerUtil
 import vn.unlimit.vpngate.viewmodels.DeviceViewModel
 import vn.unlimit.vpngate.viewmodels.UserViewModel
@@ -45,6 +55,8 @@ class PaidServerActivity : AppCompatActivity() {
     private var isPaused = false
     private lateinit var binding: ActivityPaidServerBinding
     private var lastSystemBarInsets: Insets = Insets.NONE
+    private var selectedPaidTabId by mutableIntStateOf(R.id.navigation_home)
+    private lateinit var navController: NavController
 
     companion object {
         const val TAG = "PaidServerActivity"
@@ -56,59 +68,52 @@ class PaidServerActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityPaidServerBinding.inflate(layoutInflater)
         setContentView(binding.root)
+
         val navHostContainer: View = findViewById(R.id.nav_host_fragment)
         val initialNavHostLeft = navHostContainer.paddingLeft
-        val initialNavHostTop = navHostContainer.paddingTop
         val initialNavHostRight = navHostContainer.paddingRight
         val initialNavHostBottom = navHostContainer.paddingBottom
-        val initialNavViewLeft = binding.navView.paddingLeft
-        val initialNavViewRight = binding.navView.paddingRight
-        val initialNavViewBottom = binding.navView.paddingBottom
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, windowInsets ->
             window.decorView.setBackgroundColor(resources.getColor(R.color.colorPaidServer, theme))
             val insets = InsetUtils.getSystemBarsInsets(windowInsets)
             lastSystemBarInsets = insets
+            binding.composeTopBar.updatePadding(
+                left = insets.left,
+                top = insets.top,
+                right = insets.right,
+            )
+            binding.composeBottomNav.updatePadding(
+                left = insets.left,
+                right = insets.right,
+                bottom = insets.bottom,
+            )
             navHostContainer.updatePadding(
                 left = initialNavHostLeft + insets.left,
                 right = initialNavHostRight + insets.right,
                 bottom = initialNavHostBottom
             )
-            binding.navView.updatePadding(
-                left = initialNavViewLeft + insets.left,
-                right = initialNavViewRight + insets.right,
-                bottom = initialNavViewBottom + insets.bottom
-            )
-            applyInsetsToCurrentFragment(insets)
             windowInsets
         }
         ViewCompat.requestApplyInsets(binding.root)
+
         val paidServerUtil = (application as App).paidServerUtil
         paidServerUtil?.setStartupScreen(PaidServerUtil.StartUpScreen.PAID_SERVER)
-        val navView: BottomNavigationView = findViewById(R.id.nav_view)
-        navView.setOnItemSelectedListener {
-            return@setOnItemSelectedListener onNavigationItemSelected(it)
-        }
-        val navHostFragment = supportFragmentManager.findFragmentById(R.id.nav_host_fragment) as NavHostFragment
-        val navController = navHostFragment.navController
-        // Passing each menu ID as a set of Ids because each
-        // menu should be considered as top level destinations.
-        val appBarConfiguration = AppBarConfiguration(
-            setOf(
-                R.id.navigation_home, R.id.navigation_server_list, R.id.navigation_free_server
-            )
-        )
-        setupActionBarWithNavController(navController, appBarConfiguration)
-        navView.setupWithNavController(navController)
+
+        val navHostFragment =
+            supportFragmentManager.findFragmentById(R.id.nav_host_fragment) as NavHostFragment
+        navController = navHostFragment.navController
         navController.addOnDestinationChangedListener { _, destination, _ ->
-            if (destination.id == R.id.navigation_free_server) {
-                val intent = Intent(this, MainActivity::class.java)
-                startActivity(intent)
-                finish()
-            } else {
-                binding.root.post { applyInsetsToCurrentFragment(lastSystemBarInsets) }
+            selectedPaidTabId = when (destination.id) {
+                R.id.navigation_server_list -> R.id.navigation_server_list
+                R.id.navigation_personal -> R.id.navigation_personal
+                R.id.navigation_home -> R.id.navigation_home
+                else -> selectedPaidTabId
             }
+            binding.root.post { applyInsetsToCurrentFragment(lastSystemBarInsets) }
         }
-        supportActionBar!!.hide()
+
+        setupComposeShell()
+
         onBackPressedDispatcher.addCallback(object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 handleBackPress()
@@ -116,14 +121,69 @@ class PaidServerActivity : AppCompatActivity() {
         })
     }
 
-    private fun onNavigationItemSelected(item: MenuItem): Boolean {
-        if (item.itemId == R.id.navigation_free_server) {
-            val intent = Intent(this, MainActivity::class.java)
-            startActivity(intent)
-            finish()
-            return false
+    private fun setupComposeShell() {
+        binding.composeTopBar.setContent {
+            HubTheme(context = HubUiContext.PAID) {
+                val titleRes = when (selectedPaidTabId) {
+                    R.id.navigation_server_list -> R.string.title_servers
+                    R.id.navigation_personal -> R.string.title_personal
+                    else -> R.string.title_home
+                }
+                HubTopAppBar(
+                    title = stringResource(titleRes),
+                    context = HubUiContext.PAID,
+                    actions = {
+                        ContextSwitchPill(
+                            label = stringResource(R.string.title_free_server),
+                            onClick = { switchToFreeServer() }
+                        )
+                    }
+                )
+            }
         }
-        return true
+        binding.composeBottomNav.setContent {
+            HubTheme(context = HubUiContext.PAID) {
+                NavigationBar {
+                    NavigationBarItem(
+                        selected = selectedPaidTabId == R.id.navigation_home,
+                        onClick = { navigateToTab(R.id.navigation_home) },
+                        icon = { Icon(Icons.Filled.Home, contentDescription = null) },
+                        label = { Text(stringResource(R.string.title_home)) }
+                    )
+                    NavigationBarItem(
+                        selected = selectedPaidTabId == R.id.navigation_server_list,
+                        onClick = { navigateToTab(R.id.navigation_server_list) },
+                        icon = { Icon(Icons.AutoMirrored.Filled.List, contentDescription = null) },
+                        label = { Text(stringResource(R.string.title_servers)) }
+                    )
+                    NavigationBarItem(
+                        selected = selectedPaidTabId == R.id.navigation_personal,
+                        onClick = { navigateToTab(R.id.navigation_personal) },
+                        icon = { Icon(Icons.Filled.Person, contentDescription = null) },
+                        label = { Text(stringResource(R.string.title_personal)) }
+                    )
+                }
+            }
+        }
+    }
+
+    private fun navigateToTab(destinationId: Int) {
+        if (navController.currentDestination?.id == destinationId) return
+        val options = androidx.navigation.navOptions {
+            popUpTo(R.id.navigation_home) { saveState = true }
+            launchSingleTop = true
+            restoreState = true
+        }
+        navController.navigate(destinationId, null, options)
+    }
+
+    private fun switchToFreeServer() {
+        val paidServerUtil = (application as App).paidServerUtil
+        paidServerUtil?.setStartupScreen(PaidServerUtil.StartUpScreen.FREE_SERVER)
+        val intent = Intent(this, MainActivity::class.java)
+        intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        startActivity(intent)
+        finish()
     }
 
     private fun bindViewModel() {
@@ -165,8 +225,7 @@ class PaidServerActivity : AppCompatActivity() {
     }
 
     fun handleBackPress() {
-        val navController =
-            findNavController(R.id.nav_host_fragment)
+        val navController = findNavControllerCompat()
         if (navController.currentDestination?.id == R.id.navigation_home) {
             if (doubleBackToExitPressedOnce) {
                 finish()
@@ -182,6 +241,11 @@ class PaidServerActivity : AppCompatActivity() {
         } else {
             navController.popBackStack()
         }
+    }
+
+    private fun findNavControllerCompat(): NavController {
+        return if (::navController.isInitialized) navController else
+            (supportFragmentManager.findFragmentById(R.id.nav_host_fragment) as NavHostFragment).navController
     }
 
     private fun applyInsetsToCurrentFragment(insets: Insets) {

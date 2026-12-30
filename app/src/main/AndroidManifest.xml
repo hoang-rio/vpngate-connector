@@ -87,37 +87,37 @@
             android:theme="@style/AppTheme.NoActionBar" />
         <!-- Start paid activities -->
         <activity
-            android:hardwareAccelerated="false"
+            android:hardwareAccelerated="true"
             android:name=".activities.paid.LoginActivity"
             android:configChanges="orientation|screenSize"
             android:label="@string/title_activity_login"
             android:theme="@style/AppTheme.PaidServer" />
         <activity
-            android:hardwareAccelerated="false"
+            android:hardwareAccelerated="true"
             android:name=".activities.paid.SignUpActivity"
             android:configChanges="orientation|screenSize"
             android:label="@string/title_activity_signup"
             android:theme="@style/AppTheme.PaidServer" />
         <activity
-            android:hardwareAccelerated="false"
+            android:hardwareAccelerated="true"
             android:name=".activities.paid.PaidServerActivity"
             android:configChanges="orientation|screenSize"
             android:label="@string/title_activity_paid_server"
             android:theme="@style/AppTheme.PaidServer" />
         <activity
-            android:hardwareAccelerated="false"
+            android:hardwareAccelerated="true"
             android:name=".activities.paid.ActivateActivity"
             android:configChanges="orientation|screenSize"
             android:label="@string/title_activity_account_activate"
             android:theme="@style/AppTheme.PaidServer" />
         <activity
-            android:hardwareAccelerated="false"
+            android:hardwareAccelerated="true"
             android:name=".activities.paid.ForgotPassActivity"
             android:configChanges="orientation|screenSize"
             android:label="@string/title_activity_forgot_pass"
             android:theme="@style/AppTheme.PaidServer" />
         <activity
-            android:hardwareAccelerated="false"
+            android:hardwareAccelerated="true"
             android:name=".activities.paid.ResetPassActivity"
             android:configChanges="orientation|screenSize"
             android:label="@string/title_activity_reset_pass"
