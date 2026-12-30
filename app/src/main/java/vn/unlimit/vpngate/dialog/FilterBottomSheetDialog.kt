@@ -29,6 +29,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -102,22 +103,24 @@ class FilterBottomSheetDialog : BottomSheetDialogFragment() {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
             setContent {
                 HubTheme {
-                    FilterSheetContent(
-                        initial = initial,
-                        showL2tp = showL2tp,
-                        onReset = {
-                            onButtonClickListener?.onButtonClick(null)
-                            dismiss()
-                        },
-                        onApply = { filter ->
-                            if (!filter.isShowTCP && !filter.isShowUDP && !filter.isShowL2TP && !filter.isShowSSTP) {
-                                Toast.makeText(context, resources.getString(R.string.must_check_at_least_1_protocol), Toast.LENGTH_SHORT).show()
-                                return@FilterSheetContent
+                    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                        FilterSheetContent(
+                            initial = initial,
+                            showL2tp = showL2tp,
+                            onReset = {
+                                onButtonClickListener?.onButtonClick(null)
+                                dismiss()
+                            },
+                            onApply = { filter ->
+                                if (!filter.isShowTCP && !filter.isShowUDP && !filter.isShowL2TP && !filter.isShowSSTP) {
+                                    Toast.makeText(context, resources.getString(R.string.must_check_at_least_1_protocol), Toast.LENGTH_SHORT).show()
+                                    return@FilterSheetContent
+                                }
+                                onButtonClickListener?.onButtonClick(filter)
+                                dismiss()
                             }
-                            onButtonClickListener?.onButtonClick(filter)
-                            dismiss()
-                        }
-                    )
+                        )
+                    }
                 }
             }
         }

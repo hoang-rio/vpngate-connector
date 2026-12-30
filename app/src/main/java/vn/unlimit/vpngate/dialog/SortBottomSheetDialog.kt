@@ -18,6 +18,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -70,14 +71,16 @@ class SortBottomSheetDialog : BottomSheetDialogFragment() {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
             setContent {
                 HubTheme {
-                    SortSheetContent(
-                        initialProperty = initialProperty,
-                        initialType = initialType,
-                        onApply = { property, type ->
-                            onApplyClickListener?.onApplyClick(property, type)
-                            dismiss()
-                        }
-                    )
+                    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                        SortSheetContent(
+                            initialProperty = initialProperty,
+                            initialType = initialType,
+                            onApply = { property, type ->
+                                onApplyClickListener?.onApplyClick(property, type)
+                                dismiss()
+                            }
+                        )
+                    }
                 }
             }
         }

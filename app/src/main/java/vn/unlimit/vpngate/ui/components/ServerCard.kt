@@ -148,7 +148,7 @@ fun PingBadge(pingMs: Int?, modifier: Modifier = Modifier) {
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(999.dp),
-        color = color.copy(alpha = 0.14f),
+        color = color.copy(alpha = 0.22f),
     ) {
         Text(
             text = formatPingMs(pingMs),

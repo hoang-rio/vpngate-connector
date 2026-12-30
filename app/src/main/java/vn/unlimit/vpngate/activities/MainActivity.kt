@@ -31,7 +31,12 @@ import androidx.core.net.toUri
 import androidx.core.view.ViewCompat
 import androidx.core.view.updatePadding
 import vn.unlimit.vpngate.utils.InsetUtils
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Home
@@ -39,10 +44,6 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -281,27 +282,53 @@ class MainActivity : AppCompatActivity(), View.OnClickListener {
             HubTheme(context = HubUiContext.FREE) {
                 if (!privacyGate && selectedFreeTab == FreeTab.SERVER_LIST) {
                     androidx.compose.material3.Surface(
-                        tonalElevation = 1.dp,
-                        color = androidx.compose.material3.MaterialTheme.colorScheme.surface
+                        color = androidx.compose.material3.MaterialTheme.colorScheme.background
                     ) {
-                        OutlinedTextField(
-                            value = searchQuery,
-                            onValueChange = { onSearchQueryChanged(it) },
+                        Row(
                             modifier = androidx.compose.ui.Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 8.dp),
-                            singleLine = true,
-                            placeholder = { Text(stringResource(R.string.search_hint), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
-                            leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                            trailingIcon = {
-                                if (searchQuery.isNotEmpty()) {
-                                    IconButton(onClick = { closeSearch() }) {
-                                        Icon(Icons.Filled.Clear, contentDescription = stringResource(R.string.close))
+                                .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                        ) {
+                            OutlinedTextField(
+                                value = searchQuery,
+                                onValueChange = { onSearchQueryChanged(it) },
+                                modifier = androidx.compose.ui.Modifier.weight(1f),
+                                singleLine = true,
+                                placeholder = { Text(stringResource(R.string.search_hint), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
+                                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                                trailingIcon = {
+                                    if (searchQuery.isNotEmpty()) {
+                                        IconButton(onClick = { closeSearch() }) {
+                                            Icon(Icons.Filled.Clear, contentDescription = stringResource(R.string.close))
+                                        }
                                     }
+                                },
+                                shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp)
+                            )
+                            IconButton(onClick = { openSortDialog() }) {
+                                Icon(
+                                    painter = androidx.compose.ui.res.painterResource(id = R.drawable.ic_sort_white),
+                                    contentDescription = stringResource(R.string.sort),
+                                    tint = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            IconButton(onClick = { openFilterDialog() }) {
+                                androidx.compose.material3.BadgedBox(
+                                    badge = {
+                                        if (hasActiveFilter) {
+                                            androidx.compose.material3.Badge()
+                                        }
+                                    }
+                                ) {
+                                    Icon(
+                                        painter = androidx.compose.ui.res.painterResource(id = R.drawable.ic_filter_white),
+                                        contentDescription = stringResource(R.string.filter),
+                                        tint = if (hasActiveFilter) androidx.compose.material3.MaterialTheme.colorScheme.primary else androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
                                 }
-                            },
-                            shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp)
-                        )
+                            }
+                        }
                     }
                 }
             }
@@ -334,25 +361,6 @@ class MainActivity : AppCompatActivity(), View.OnClickListener {
                                     Icon(Icons.Filled.MoreVert, contentDescription = null)
                                 }
                                 DropdownMenu(expanded = showMoreMenu, onDismissRequest = { showMoreMenu = false }) {
-                                    if (selectedFreeTab == FreeTab.SERVER_LIST) {
-                                        DropdownMenuItem(
-                                            text = { Text(stringResource(R.string.sort)) },
-                                            onClick = {
-                                                showMoreMenu = false
-                                                openSortDialog()
-                                            }
-                                        )
-                                        DropdownMenuItem(
-                                            text = {
-                                                val label = if (hasActiveFilter) stringResource(R.string.filter) + " •" else stringResource(R.string.filter)
-                                                Text(label)
-                                            },
-                                            onClick = {
-                                                showMoreMenu = false
-                                                openFilterDialog()
-                                            }
-                                        )
-                                    }
                                     DropdownMenuItem(
                                         text = { Text(stringResource(R.string.help)) },
                                         onClick = {

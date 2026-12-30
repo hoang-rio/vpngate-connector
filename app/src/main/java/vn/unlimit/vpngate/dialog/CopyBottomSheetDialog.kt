@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -70,14 +71,16 @@ class CopyBottomSheetDialog : BottomSheetDialogFragment() {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
             setContent {
                 HubTheme {
-                    if (connection == null) {
-                        Text("")
-                    } else {
-                        CopySheetContent(
-                            connection = connection,
-                            onCopyIp = { copy("ip", connection.ip.orEmpty(), connection) },
-                            onCopyHost = { copy("hostname", connection.calculateHostName, connection) }
-                        )
+                    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                        if (connection == null) {
+                            Text("")
+                        } else {
+                            CopySheetContent(
+                                connection = connection,
+                                onCopyIp = { copy("ip", connection.ip.orEmpty(), connection) },
+                                onCopyHost = { copy("hostname", connection.calculateHostName, connection) }
+                            )
+                        }
                     }
                 }
             }

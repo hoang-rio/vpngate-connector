@@ -79,6 +79,15 @@ class SettingFragment : Fragment() {
                         onClearCache = { clearListServerCache(true) },
                         onOpenHelp = { (activity as? MainActivity)?.replaceFragmentForSettings("help") },
                         onOpenAbout = { (activity as? MainActivity)?.replaceFragmentForSettings("about") },
+                        onOpenGetPro = {
+                            try {
+                                startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("market://details?id=vn.unlimit.vpngatepro")))
+                            } catch (_: Exception) {
+                                try {
+                                    startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://play.google.com/store/apps/details?id=vn.unlimit.vpngatepro")))
+                                } catch (_: Exception) { }
+                            }
+                        },
                         onSendClearCache = { sendClearCache() },
                         onAnalytics = { event, params -> FirebaseAnalytics.getInstance(requireContext()).logEvent(event, params) },
                         onApplyDnsToPrefs = { enabled, dns1, dns2 -> applyDnsToPrefs(enabled, dns1, dns2) },
@@ -155,6 +164,7 @@ private fun SettingScreen(
     onClearCache: () -> Unit,
     onOpenHelp: () -> Unit,
     onOpenAbout: () -> Unit,
+    onOpenGetPro: () -> Unit,
     onSendClearCache: () -> Unit,
     onAnalytics: (String, Bundle) -> Unit,
     onApplyDnsToPrefs: (Boolean, String, String) -> Unit,
@@ -390,6 +400,9 @@ private fun SettingScreen(
         }
 
         SectionTitle(stringResource(R.string.help) + " / " + stringResource(R.string.about))
+        if (hasAds) {
+            NavRow(title = stringResource(R.string.get_pro_version), onClick = onOpenGetPro)
+        }
         NavRow(title = stringResource(R.string.help), onClick = onOpenHelp)
         NavRow(title = stringResource(R.string.about), onClick = onOpenAbout)
     }

@@ -29,4 +29,5 @@
     <color name="background">#fafafa</color>
     <color name="colorSkeleton">#E0E0E0</color>
     <color name="adBorderColor">#FFD6D6D6</color>
+    <color name="colorSplashBackground">#F5F7FC</color>
 </resources>

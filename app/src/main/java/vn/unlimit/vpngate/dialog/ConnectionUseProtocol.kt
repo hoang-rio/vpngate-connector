@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -70,7 +71,8 @@ class ConnectionUseProtocol : BottomSheetDialogFragment() {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
             setContent {
                 HubTheme {
-                    ProtocolChoiceContent(
+                    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                        ProtocolChoiceContent(
                         tcpText = tcpText,
                         udpText = udpText,
                         isPaid = isPaid,
@@ -82,7 +84,8 @@ class ConnectionUseProtocol : BottomSheetDialogFragment() {
                                 Log.e(TAG, "Got exception when handle on click ", e)
                             }
                         }
-                    )
+                        )
+                    }
                 }
             }
         }

@@ -473,13 +473,17 @@ private fun ServerRow(
     val dataUtil = (context.applicationContext as App).dataUtil
     val includeUdp = dataUtil?.getBooleanSetting(DataUtil.INCLUDE_UDP_SERVER, true) ?: true
 
+    val isAmoledDark = MaterialTheme.colorScheme.background == MaterialTheme.colorScheme.surface
     Card(
         modifier = Modifier
             .fillMaxWidth()
             .combinedClickable(onClick = onClick, onLongClick = onLongClick),
         shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        colors = CardDefaults.cardColors(
+            containerColor = if (isAmoledDark) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f) else MaterialTheme.colorScheme.surface
+        ),
+        border = if (isAmoledDark) androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)) else null,
+        elevation = CardDefaults.cardElevation(defaultElevation = if (isAmoledDark) 0.dp else 1.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(12.dp),
