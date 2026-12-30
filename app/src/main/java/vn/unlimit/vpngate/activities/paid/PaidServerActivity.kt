@@ -15,6 +15,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.ExitToApp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -77,6 +78,9 @@ class PaidServerActivity : AppCompatActivity() {
             window.decorView.setBackgroundColor(resources.getColor(R.color.colorPaidServer, theme))
             val insets = InsetUtils.getSystemBarsInsets(windowInsets)
             lastSystemBarInsets = insets
+            val isNight = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
+            val topBarColor = if (isNight) Color.parseColor("#0F5A3A") else Color.parseColor("#0B8A5C")
+            binding.composeTopBar.setBackgroundColor(topBarColor)
             binding.composeTopBar.updatePadding(
                 left = insets.left,
                 top = insets.top,
@@ -109,10 +113,11 @@ class PaidServerActivity : AppCompatActivity() {
                 R.id.navigation_home -> R.id.navigation_home
                 else -> selectedPaidTabId
             }
-            binding.root.post { applyInsetsToCurrentFragment(lastSystemBarInsets) }
+            binding.root.post { updateLegacyHeadersForDestination(destination.id) }
         }
 
         setupComposeShell()
+        supportActionBar?.hide()
 
         onBackPressedDispatcher.addCallback(object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -133,6 +138,11 @@ class PaidServerActivity : AppCompatActivity() {
                     title = stringResource(titleRes),
                     context = HubUiContext.PAID,
                     actions = {
+                        if (selectedPaidTabId == R.id.navigation_home) {
+                            androidx.compose.material3.IconButton(onClick = { userViewModel?.logout(this@PaidServerActivity) }) {
+                                Icon(Icons.Filled.ExitToApp, contentDescription = null)
+                            }
+                        }
                         ContextSwitchPill(
                             label = stringResource(R.string.title_free_server),
                             onClick = { switchToFreeServer() }
@@ -246,6 +256,41 @@ class PaidServerActivity : AppCompatActivity() {
     private fun findNavControllerCompat(): NavController {
         return if (::navController.isInitialized) navController else
             (supportFragmentManager.findFragmentById(R.id.nav_host_fragment) as NavHostFragment).navController
+    }
+
+    private fun updateLegacyHeadersForDestination(destinationId: Int) {
+        val isMainTab = destinationId == R.id.navigation_home ||
+            destinationId == R.id.navigation_server_list ||
+            destinationId == R.id.navigation_personal
+        val currentFragmentView = (supportFragmentManager.findFragmentById(R.id.nav_host_fragment) as? NavHostFragment)
+            ?.childFragmentManager
+            ?.primaryNavigationFragment
+            ?.view ?: run {
+                binding.root.postDelayed({ updateLegacyHeadersForDestination(destinationId) }, 50)
+                return
+            }
+
+        val homeHeaderBackground = currentFragmentView.findViewById<View?>(R.id.header_background)
+        val homeTitle = currentFragmentView.findViewById<View?>(R.id.text_home)
+        val homeLogout = currentFragmentView.findViewById<View?>(R.id.iv_logout)
+        val navBar = currentFragmentView.findViewById<View?>(R.id.nav_bar)
+        val navDetail = currentFragmentView.findViewById<View?>(R.id.nav_detail)
+
+        if (isMainTab) {
+            homeHeaderBackground?.visibility = View.GONE
+            homeTitle?.visibility = View.GONE
+            homeLogout?.visibility = View.GONE
+            navBar?.visibility = View.GONE
+            navDetail?.visibility = View.GONE
+        } else {
+            // Subpages keep their own headers/back actions during interop.
+            if (homeHeaderBackground != null) homeHeaderBackground.visibility = View.VISIBLE
+            if (homeTitle != null) homeTitle.visibility = View.VISIBLE
+            if (homeLogout != null) homeLogout.visibility = View.VISIBLE
+            if (navBar != null) navBar.visibility = View.VISIBLE
+            if (navDetail != null) navDetail.visibility = View.VISIBLE
+            applyInsetsToCurrentFragment(lastSystemBarInsets)
+        }
     }
 
     private fun applyInsetsToCurrentFragment(insets: Insets) {

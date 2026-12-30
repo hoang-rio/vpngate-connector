@@ -28,6 +28,9 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.net.toUri
+import androidx.core.view.ViewCompat
+import androidx.core.view.updatePadding
+import vn.unlimit.vpngate.utils.InsetUtils
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
@@ -200,6 +203,17 @@ class MainActivity : AppCompatActivity(), View.OnClickListener {
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
         binding.incError.lnError.setOnClickListener(this)
+        ViewCompat.setOnApplyWindowInsetsListener(binding.activityMainRoot) { _, windowInsets ->
+            val insets = InsetUtils.getSystemBarsInsets(windowInsets)
+            val isNight = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
+            val topColor = if (isNight) android.graphics.Color.parseColor("#123F9E") else android.graphics.Color.parseColor("#1B4ED8")
+            binding.composeTopBar.setBackgroundColor(topColor)
+            binding.composeTopBar.updatePadding(left = insets.left, top = insets.top, right = insets.right)
+            binding.composeSearchBar.updatePadding(left = insets.left, right = insets.right)
+            binding.composeBottomNav.updatePadding(left = insets.left, right = insets.right, bottom = insets.bottom)
+            windowInsets
+        }
+        ViewCompat.requestApplyInsets(binding.activityMainRoot)
         setupComposeShell()
         setupSearchBar()
         sortProperty = dataUtil!!.getStringSetting(SORT_PROPERTY_KEY, "")

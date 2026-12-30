@@ -138,7 +138,7 @@ class HomeFragment : Fragment(), OnRefreshListener, View.OnClickListener, OnItem
                 FirebaseRemoteConfig.getInstance().getBoolean(getString(R.string.cfg_show_native_ad))
             vpnGateListAdapter!!.setHasAds(showNativeAd)
             vpnGateListAdapter!!.setAdUnitId(getString(R.string.admob_native_unit_id))
-            connectionListViewModel = (this.activity as MainActivity).connectionListViewModel
+            connectionListViewModel = (this.activity as? MainActivity)?.connectionListViewModel
         } catch (e: Exception) {
             e.printStackTrace()
             Log.e(TAG, e.message, e)
@@ -164,14 +164,18 @@ class HomeFragment : Fragment(), OnRefreshListener, View.OnClickListener, OnItem
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        if (connectionListViewModel == null) {
+            connectionListViewModel = (activity as? MainActivity)?.connectionListViewModel
+        }
+        val viewModel = connectionListViewModel ?: return
         // Observe with viewLifecycleOwner so callbacks never touch a destroyed binding.
-        connectionListViewModel!!.isLoading.observe(viewLifecycleOwner) { isLoading: Boolean? ->
+        viewModel.isLoading.observe(viewLifecycleOwner) { isLoading: Boolean? ->
             binding.lnSwipeRefresh.isRefreshing = isLoading == true
-            if (isLoading == false && connectionListViewModel!!.vpnGateConnectionList.value != null) {
-                onAPISuccess(connectionListViewModel!!.vpnGateConnectionList.value)
+            if (isLoading == false && viewModel.vpnGateConnectionList.value != null) {
+                onAPISuccess(viewModel.vpnGateConnectionList.value)
             }
         }
-        connectionListViewModel!!.isError.observe(viewLifecycleOwner) { isError: Boolean ->
+        viewModel.isError.observe(viewLifecycleOwner) { isError: Boolean ->
             if (isError) {
                 onError("")
             }
