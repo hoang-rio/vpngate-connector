@@ -178,7 +178,7 @@ private fun AppSelectionScreen(
                 value = query,
                 onValueChange = { query = it },
                 modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
-                placeholder = { Text(stringResource(R.string.search_hint)) },
+                placeholder = { Text(stringResource(R.string.search_apps_hint)) },
                 singleLine = true
             )
         }
