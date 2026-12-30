@@ -6,23 +6,42 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
-import android.widget.RadioGroup
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import vn.unlimit.vpngate.R
-import vn.unlimit.vpngate.databinding.LayoutSortBottomDialogBinding
 import vn.unlimit.vpngate.models.VPNGateConnectionList
+import vn.unlimit.vpngate.ui.theme.HubTheme
 
-/**
- * Created by hoangnd on 1/31/2018.
- */
-class SortBottomSheetDialog : BottomSheetDialogFragment(), RadioGroup.OnCheckedChangeListener,
-    View.OnClickListener {
+class SortBottomSheetDialog : BottomSheetDialogFragment() {
     private var mSortProperty: String? = null
     private var mSortType = VPNGateConnectionList.ORDER.ASC
     private var onApplyClickListener: OnApplyClickListener? = null
-    private lateinit var binding: LayoutSortBottomDialogBinding
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -31,19 +50,12 @@ class SortBottomSheetDialog : BottomSheetDialogFragment(), RadioGroup.OnCheckedC
     }
 
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
-        val dialog =
-            BottomSheetDialog(requireActivity())
-
+        val dialog = BottomSheetDialog(requireActivity())
         dialog.setOnShowListener { dia ->
             val d = dia as BottomSheetDialog
-            val bottomSheet =
-                d.findViewById<FrameLayout>(com.google.android.material.R.id.design_bottom_sheet)
-            BottomSheetBehavior.from(
-                bottomSheet!!
-            ).state = BottomSheetBehavior.STATE_EXPANDED
+            val bottomSheet = d.findViewById<FrameLayout>(com.google.android.material.R.id.design_bottom_sheet)
+            if (bottomSheet != null) BottomSheetBehavior.from(bottomSheet).state = BottomSheetBehavior.STATE_EXPANDED
         }
-
-        //
         return dialog
     }
 
@@ -52,59 +64,21 @@ class SortBottomSheetDialog : BottomSheetDialogFragment(), RadioGroup.OnCheckedC
         container: ViewGroup?,
         savedInstanceState: Bundle?
     ): View {
-        binding = LayoutSortBottomDialogBinding.inflate(layoutInflater)
-        binding.btnApply.setOnClickListener(this)
-        fillRadioGroup()
-        binding.rdgSortProperty.setOnCheckedChangeListener(this)
-        binding.rdgSortProperty2.setOnCheckedChangeListener(this)
-        binding.rdgSortType.setOnCheckedChangeListener(this)
-        return binding.root
-    }
-
-    private fun fillRadioGroup() {
-        //Fill property radio group
-        when (mSortProperty) {
-            VPNGateConnectionList.SortProperty.SESSION -> binding.rdgSortProperty.check(R.id.radio_session)
-            VPNGateConnectionList.SortProperty.COUNTRY -> binding.rdgSortProperty.check(R.id.radio_country)
-            VPNGateConnectionList.SortProperty.SPEED -> binding.rdgSortProperty.check(R.id.radio_speed)
-            VPNGateConnectionList.SortProperty.PING -> binding.rdgSortProperty2.check(R.id.radio_ping)
-            VPNGateConnectionList.SortProperty.SCORE -> binding.rdgSortProperty2.check(R.id.radio_score)
-            VPNGateConnectionList.SortProperty.UPTIME -> binding.rdgSortProperty2.check(R.id.radio_uptime)
-            else -> {}
-        }
-        //Fill type radio group
-        if (mSortType == VPNGateConnectionList.ORDER.DESC) {
-            binding.rdgSortType.check(R.id.radio_sort_type_desc)
-        } else {
-            binding.rdgSortType.check(R.id.radio_sort_type_asc)
-        }
-    }
-
-    override fun onCheckedChanged(radioGroup: RadioGroup, checkedId: Int) {
-        if (radioGroup == binding.rdgSortProperty || radioGroup == binding.rdgSortProperty2) {
-            when (checkedId) {
-                R.id.radio_session -> mSortProperty = VPNGateConnectionList.SortProperty.SESSION
-                R.id.radio_country -> mSortProperty = VPNGateConnectionList.SortProperty.COUNTRY
-                R.id.radio_speed -> mSortProperty = VPNGateConnectionList.SortProperty.SPEED
-                R.id.radio_ping -> mSortProperty = VPNGateConnectionList.SortProperty.PING
-                R.id.radio_uptime -> mSortProperty = VPNGateConnectionList.SortProperty.UPTIME
-                R.id.radio_score -> mSortProperty = VPNGateConnectionList.SortProperty.SCORE
-                else -> {}
-            }
-            binding.rdgSortProperty.setOnCheckedChangeListener(null)
-            binding.rdgSortProperty2.setOnCheckedChangeListener(null)
-            if (radioGroup == binding.rdgSortProperty) {
-                binding.rdgSortProperty2.clearCheck()
-            } else {
-                binding.rdgSortProperty.clearCheck()
-            }
-            binding.rdgSortProperty.setOnCheckedChangeListener(this)
-            binding.rdgSortProperty2.setOnCheckedChangeListener(this)
-        } else if (radioGroup == binding.rdgSortType) {
-            mSortType = if (checkedId == R.id.radio_sort_type_asc) {
-                VPNGateConnectionList.ORDER.ASC
-            } else {
-                VPNGateConnectionList.ORDER.DESC
+        val initialProperty = mSortProperty ?: VPNGateConnectionList.SortProperty.SESSION
+        val initialType = mSortType
+        return ComposeView(requireContext()).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                HubTheme {
+                    SortSheetContent(
+                        initialProperty = initialProperty,
+                        initialType = initialType,
+                        onApply = { property, type ->
+                            onApplyClickListener?.onApplyClick(property, type)
+                            dismiss()
+                        }
+                    )
+                }
             }
         }
     }
@@ -113,13 +87,6 @@ class SortBottomSheetDialog : BottomSheetDialogFragment(), RadioGroup.OnCheckedC
         if ("" != mSortProperty) {
             onApplyClickListener = inOnApplyClickListener
         }
-    }
-
-    override fun onClick(view: View) {
-        if (view == binding.btnApply && onApplyClickListener != null) {
-            onApplyClickListener!!.onApplyClick(mSortProperty, mSortType)
-        }
-        dismiss()
     }
 
     interface OnApplyClickListener {
@@ -139,5 +106,59 @@ class SortBottomSheetDialog : BottomSheetDialogFragment(), RadioGroup.OnCheckedC
             sortBottomSheetDialog.arguments = args
             return sortBottomSheetDialog
         }
+    }
+}
+
+@Composable
+private fun SortSheetContent(
+    initialProperty: String,
+    initialType: Int,
+    onApply: (String, Int) -> Unit,
+) {
+    var property by remember { mutableStateOf(initialProperty) }
+    var sortType by remember { mutableIntStateOf(initialType) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Text(text = stringResource(R.string.sort_property), style = MaterialTheme.typography.titleMedium)
+        SortRadioRow(stringResource(R.string.session), property == VPNGateConnectionList.SortProperty.SESSION) { property = VPNGateConnectionList.SortProperty.SESSION }
+        SortRadioRow(stringResource(R.string.country), property == VPNGateConnectionList.SortProperty.COUNTRY) { property = VPNGateConnectionList.SortProperty.COUNTRY }
+        SortRadioRow(stringResource(R.string.speed), property == VPNGateConnectionList.SortProperty.SPEED) { property = VPNGateConnectionList.SortProperty.SPEED }
+        SortRadioRow(stringResource(R.string.ping), property == VPNGateConnectionList.SortProperty.PING) { property = VPNGateConnectionList.SortProperty.PING }
+        SortRadioRow(stringResource(R.string.score), property == VPNGateConnectionList.SortProperty.SCORE) { property = VPNGateConnectionList.SortProperty.SCORE }
+        SortRadioRow(stringResource(R.string.uptime), property == VPNGateConnectionList.SortProperty.UPTIME) { property = VPNGateConnectionList.SortProperty.UPTIME }
+
+        HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+        Text(text = stringResource(R.string.sort_type), style = MaterialTheme.typography.titleMedium)
+        SortRadioRow(stringResource(R.string.sort_asc), sortType == VPNGateConnectionList.ORDER.ASC) { sortType = VPNGateConnectionList.ORDER.ASC }
+        SortRadioRow(stringResource(R.string.sort_desc), sortType == VPNGateConnectionList.ORDER.DESC) { sortType = VPNGateConnectionList.ORDER.DESC }
+
+        Button(
+            onClick = { onApply(property, sortType) },
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 12.dp)
+        ) {
+            Text(stringResource(R.string.apply))
+        }
+    }
+}
+
+@Composable
+private fun SortRadioRow(label: String, selected: Boolean, onSelect: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onSelect)
+            .padding(vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        RadioButton(selected = selected, onClick = onSelect)
+        Text(text = label, style = MaterialTheme.typography.bodyLarge)
     }
 }

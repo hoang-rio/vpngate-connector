@@ -1079,6 +1079,17 @@ class MainActivity : AppCompatActivity(), View.OnClickListener {
     private fun addBackPressedHandler() {
         onBackPressedDispatcher.addCallback(object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
+                if (currentScreen == "help" || currentScreen == "about") {
+                    if (selectedFreeTab == FreeTab.SETTINGS) {
+                        replaceFragment("setting")
+                    } else {
+                        selectedFreeTab = FreeTab.SERVER_LIST
+                        disallowLoadHome = false
+                        replaceFragment("home")
+                        updateSearchBarVisibility()
+                    }
+                    return
+                }
                 if (selectedFreeTab != FreeTab.SERVER_LIST) {
                     selectedFreeTab = FreeTab.SERVER_LIST
                     disallowLoadHome = false
@@ -1086,6 +1097,7 @@ class MainActivity : AppCompatActivity(), View.OnClickListener {
                         callDataServer()
                     }
                     replaceFragment("home")
+                    updateSearchBarVisibility()
                     return
                 }
                 if (doubleBackToExitPressedOnce) {

@@ -1,6 +1,5 @@
 package vn.unlimit.vpngate.dialog
 
-import android.annotation.SuppressLint
 import android.app.Dialog
 import android.content.DialogInterface
 import android.os.Bundle
@@ -9,32 +8,41 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
-import androidx.core.content.res.ResourcesCompat
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import vn.unlimit.vpngate.R
-import vn.unlimit.vpngate.databinding.LayoutConnectUseProtocolDialogBinding
 import vn.unlimit.vpngate.models.PaidServer
 import vn.unlimit.vpngate.models.VPNGateConnection
+import vn.unlimit.vpngate.ui.theme.HubTheme
 
-class ConnectionUseProtocol : BottomSheetDialogFragment(), View.OnClickListener {
+class ConnectionUseProtocol : BottomSheetDialogFragment() {
     private var mVpnGateConnection: VPNGateConnection? = null
     private var paidServer: PaidServer? = null
     private var clickResult: ClickResult? = null
-    private lateinit var binding: LayoutConnectUseProtocolDialogBinding
 
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
-        val dialog =
-            BottomSheetDialog(requireActivity())
-
+        val dialog = BottomSheetDialog(requireActivity())
         dialog.setOnShowListener { dialog1: DialogInterface ->
             try {
                 val d = dialog1 as BottomSheetDialog
-
-                val bottomSheet =
-                    checkNotNull(d.findViewById<FrameLayout>(com.google.android.material.R.id.design_bottom_sheet))
-                BottomSheetBehavior.from(bottomSheet).setState(BottomSheetBehavior.STATE_EXPANDED)
+                val bottomSheet = d.findViewById<FrameLayout>(com.google.android.material.R.id.design_bottom_sheet)
+                if (bottomSheet != null) BottomSheetBehavior.from(bottomSheet).state = BottomSheetBehavior.STATE_EXPANDED
             } catch (e: Exception) {
                 e.printStackTrace()
             }
@@ -42,34 +50,41 @@ class ConnectionUseProtocol : BottomSheetDialogFragment(), View.OnClickListener 
         return dialog
     }
 
-    @SuppressLint("SetTextI18n")
     override fun onCreateView(
         inflater: LayoutInflater,
         container: ViewGroup?,
         savedInstanceState: Bundle?
     ): View {
-        binding = LayoutConnectUseProtocolDialogBinding.inflate(layoutInflater)
-        binding.btnUseTcp.setOnClickListener(this)
-        binding.btnUseUdp.setOnClickListener(this)
-        if (mVpnGateConnection != null) {
-            binding.btnUseTcp.text = "TCP " + mVpnGateConnection!!.tcpPort
-            binding.btnUseUdp.text = "UDP " + mVpnGateConnection!!.udpPort
-        } else if (paidServer != null) {
-            binding.btnUseTcp.background = ResourcesCompat.getDrawable(requireContext().resources, R.drawable.selector_paid_button, requireActivity().theme)
-            binding.btnUseTcp.text = "TCP " + paidServer!!.tcpPort
-            binding.btnUseUdp.text = "UDP " + paidServer!!.udpPort
+        val tcpText = when {
+            mVpnGateConnection != null -> "TCP ${mVpnGateConnection!!.tcpPort}"
+            paidServer != null -> "TCP ${paidServer!!.tcpPort}"
+            else -> "TCP"
         }
-        return binding.root
-    }
-
-    override fun onClick(view: View) {
-        if (clickResult != null) {
-            clickResult!!.onResult(binding.btnUseTcp != view)
+        val udpText = when {
+            mVpnGateConnection != null -> "UDP ${mVpnGateConnection!!.udpPort}"
+            paidServer != null -> "UDP ${paidServer!!.udpPort}"
+            else -> "UDP"
         }
-        try {
-            this.dismiss()
-        } catch (e: IllegalStateException) {
-            Log.e(TAG, "Got exception when handle on click ", e)
+        val isPaid = paidServer != null
+        return ComposeView(requireContext()).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                HubTheme {
+                    ProtocolChoiceContent(
+                        tcpText = tcpText,
+                        udpText = udpText,
+                        isPaid = isPaid,
+                        onSelect = { useUdp ->
+                            clickResult?.onResult(useUdp)
+                            try {
+                                dismiss()
+                            } catch (e: IllegalStateException) {
+                                Log.e(TAG, "Got exception when handle on click ", e)
+                            }
+                        }
+                    )
+                }
+            }
         }
     }
 
@@ -94,6 +109,38 @@ class ConnectionUseProtocol : BottomSheetDialogFragment(), View.OnClickListener 
             connectionUseProtocol.paidServer = paidServer
             connectionUseProtocol.clickResult = clickResult
             return connectionUseProtocol
+        }
+    }
+}
+
+@Composable
+private fun ProtocolChoiceContent(
+    tcpText: String,
+    udpText: String,
+    isPaid: Boolean,
+    onSelect: (Boolean) -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text(text = stringResource(R.string.connect_use_protocol), style = MaterialTheme.typography.titleMedium)
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Button(
+                onClick = { onSelect(false) },
+                modifier = Modifier.weight(1f),
+                colors = if (isPaid) ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.tertiary) else ButtonDefaults.buttonColors()
+            ) {
+                Text(tcpText)
+            }
+            Button(
+                onClick = { onSelect(true) },
+                modifier = Modifier.weight(1f)
+            ) {
+                Text(udpText)
+            }
         }
     }
 }

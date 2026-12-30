@@ -1,35 +1,50 @@
 package vn.unlimit.vpngate.dialog
 
+import android.app.Dialog
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.Toast
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.updatePadding
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import vn.unlimit.vpngate.R
-import vn.unlimit.vpngate.databinding.DialogVpnProtocolSelectionBinding
 import vn.unlimit.vpngate.models.PaidServer
 import vn.unlimit.vpngate.models.VPNGateConnection
-import vn.unlimit.vpngate.utils.InsetUtils
+import vn.unlimit.vpngate.ui.theme.HubTheme
 
 /**
  * Bottom sheet dialog for selecting VPN protocol (OpenVPN or SoftEther)
  */
 class VpnProtocolSelectionDialog : BottomSheetDialogFragment() {
 
-    private var _binding: DialogVpnProtocolSelectionBinding? = null
-    private val binding get() = _binding!!
-
     private var listener: ProtocolSelectionListener? = null
     private var isSoftEtherAvailable: Boolean = true
 
-    // Generic server config fields — populated by newInstance() factory methods
     private var serverName: String = ""
     private var serverCountry: String = ""
     private var tcpPort: Int = 0
@@ -53,7 +68,6 @@ class VpnProtocolSelectionDialog : BottomSheetDialogFragment() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Use day-night bottom sheet style that adapts to system theme (light/dark mode)
         setStyle(STYLE_NORMAL, com.google.android.material.R.style.Theme_Material3_DayNight_BottomSheetDialog)
     }
 
@@ -62,20 +76,43 @@ class VpnProtocolSelectionDialog : BottomSheetDialogFragment() {
         container: ViewGroup?,
         savedInstanceState: Bundle?
     ): View {
-        _binding = DialogVpnProtocolSelectionBinding.inflate(inflater, container, false)
-        return binding.root
-    }
+        val hasSoftEtherTcp = isSoftEtherAvailable && seTcpPort > 0
+        val hasSoftEtherUdp = isSoftEtherAvailable && seUdpPort > 0
+        val hasTcp = tcpPort > 0
+        val hasUdp = udpPort > 0
+        val hasSstp = sstpSupport && tcpPort > 0
 
-    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        super.onViewCreated(view, savedInstanceState)
-        applyWindowInsets()
-        setupUI()
-        setupClickListeners()
+        return ComposeView(requireContext()).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                HubTheme {
+                    ProtocolSelectionContent(
+                        serverName = serverName,
+                        serverCountry = serverCountry,
+                        hasSoftEtherTcp = hasSoftEtherTcp,
+                        seTcpPort = seTcpPort,
+                        hasSoftEtherUdp = hasSoftEtherUdp,
+                        seUdpPort = seUdpPort,
+                        hasTcp = hasTcp,
+                        tcpPort = tcpPort,
+                        hasUdp = hasUdp,
+                        udpPort = udpPort,
+                        hasSstp = hasSstp,
+                        onSelect = { protocol ->
+                            listener?.onProtocolSelected(protocol)
+                            dismiss()
+                        },
+                        onUnavailable = { msgRes ->
+                            Toast.makeText(context, msgRes, Toast.LENGTH_SHORT).show()
+                        }
+                    )
+                }
+            }
+        }
     }
 
     override fun onStart() {
         super.onStart()
-
         val bottomSheetDialog = dialog as? BottomSheetDialog ?: return
         val bottomSheet = bottomSheetDialog.findViewById<FrameLayout>(
             com.google.android.material.R.id.design_bottom_sheet
@@ -85,9 +122,6 @@ class VpnProtocolSelectionDialog : BottomSheetDialogFragment() {
             skipCollapsed = true
             state = BottomSheetBehavior.STATE_EXPANDED
         }
-
-        // After the first layout pass, check if the content fits on screen.
-        // If not, expand to full screen so nothing is clipped.
         bottomSheet.post {
             val availableHeight = resources.displayMetrics.heightPixels
             if (bottomSheet.height >= availableHeight) {
@@ -98,124 +132,12 @@ class VpnProtocolSelectionDialog : BottomSheetDialogFragment() {
         }
     }
 
-    private fun setupUI() {
-        binding.txtServerName.text = serverName
-        binding.txtServerLocation.text = serverCountry
-
-        // Configure SoftEther TCP option
-        val hasSoftEtherTcp = isSoftEtherAvailable && seTcpPort > 0
-        if (hasSoftEtherTcp) {
-            binding.cardSoftEtherTcp.visibility = View.VISIBLE
-            binding.txtSoftEtherTcpStatus.text = getString(R.string.protocol_available_port, seTcpPort)
-        } else {
-            binding.cardSoftEtherTcp.visibility = View.GONE
-        }
-
-        // Configure SoftEther UDP (RUDP) option
-        val hasSoftEtherUdp = isSoftEtherAvailable && seUdpPort > 0
-        if (hasSoftEtherUdp) {
-            binding.cardSoftEtherUdp.visibility = View.VISIBLE
-            binding.txtSoftEtherUdpStatus.text = getString(R.string.protocol_available_port, seUdpPort)
-            binding.txtSoftEtherUdpTitle.text = getString(R.string.softether_vpn_udp)
-        } else {
-            binding.cardSoftEtherUdp.visibility = View.GONE
-        }
-
-        // Configure OpenVPN TCP option
-        if (tcpPort > 0) {
-            binding.cardOpenVpnTcp.visibility = View.VISIBLE
-            binding.txtOpenVpnTcpStatus.text = getString(R.string.protocol_available_port, tcpPort)
-        } else {
-            binding.cardOpenVpnTcp.visibility = View.GONE
-        }
-
-        // Configure OpenVPN UDP option
-        if (udpPort > 0) {
-            binding.cardOpenVpnUdp.visibility = View.VISIBLE
-            binding.txtOpenVpnUdpStatus.text = getString(R.string.protocol_available_port, udpPort)
-        } else {
-            binding.cardOpenVpnUdp.visibility = View.GONE
-        }
-
-        // Configure MS-SSTP option
-        val hasSstp = sstpSupport && tcpPort > 0
-        if (hasSstp) {
-            binding.cardMsSstp.visibility = View.VISIBLE
-            binding.txtMsSstpStatus.text = getString(R.string.protocol_available_port, tcpPort)
-        } else {
-            binding.cardMsSstp.visibility = View.GONE
-        }
-    }
-
-    private fun applyWindowInsets() {
-        val initialBottomPadding = binding.contentContainer.paddingBottom
-
-        ViewCompat.setOnApplyWindowInsetsListener(binding.scrollContent) { view, windowInsets ->
-            val systemBars = InsetUtils.getSystemBarsInsets(windowInsets)
-            binding.contentContainer.updatePadding(bottom = initialBottomPadding + systemBars.bottom)
-            view.updatePadding(bottom = 0)
-            windowInsets
-        }
-    }
-
-    private fun setupClickListeners() {
-        binding.cardOpenVpnTcp.setOnClickListener {
-            if (tcpPort > 0) {
-                listener?.onProtocolSelected(VpnProtocol.OPENVPN_TCP)
-                dismiss()
-            } else {
-                Toast.makeText(context, R.string.openvpn_tcp_not_available, Toast.LENGTH_SHORT).show()
-            }
-        }
-
-        binding.cardOpenVpnUdp.setOnClickListener {
-            if (udpPort > 0) {
-                listener?.onProtocolSelected(VpnProtocol.OPENVPN_UDP)
-                dismiss()
-            } else {
-                Toast.makeText(context, R.string.openvpn_udp_not_available, Toast.LENGTH_SHORT).show()
-            }
-        }
-
-        binding.cardSoftEtherTcp.setOnClickListener {
-            if (isSoftEtherAvailable && seTcpPort > 0) {
-                listener?.onProtocolSelected(VpnProtocol.SOFTEther_TCP)
-                dismiss()
-            } else {
-                Toast.makeText(context, R.string.softether_not_available, Toast.LENGTH_SHORT).show()
-            }
-        }
-
-        binding.cardSoftEtherUdp.setOnClickListener {
-            if (isSoftEtherAvailable && seUdpPort > 0) {
-                listener?.onProtocolSelected(VpnProtocol.SOFTEther_UDP)
-                dismiss()
-            } else {
-                Toast.makeText(context, R.string.softether_not_available, Toast.LENGTH_SHORT).show()
-            }
-        }
-
-        binding.cardMsSstp.setOnClickListener {
-            if (sstpSupport) {
-                listener?.onProtocolSelected(VpnProtocol.MS_SSTP)
-                dismiss()
-            } else {
-                Toast.makeText(context, R.string.sstp_support, Toast.LENGTH_SHORT).show()
-            }
-        }
-    }
-
     fun setSoftEtherAvailable(available: Boolean) {
         this.isSoftEtherAvailable = available
     }
 
     fun setProtocolSelectionListener(listener: ProtocolSelectionListener) {
         this.listener = listener
-    }
-
-    override fun onDestroyView() {
-        super.onDestroyView()
-        _binding = null
     }
 
     companion object {
@@ -252,6 +174,94 @@ class VpnProtocolSelectionDialog : BottomSheetDialogFragment() {
                 sstpSupport = server?.isSSTPSupport() == true
                 isUdpOnly = server?.isUdpOnly == true
                 setSoftEtherAvailable(isSoftEtherAvailable)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProtocolSelectionContent(
+    serverName: String,
+    serverCountry: String,
+    hasSoftEtherTcp: Boolean,
+    seTcpPort: Int,
+    hasSoftEtherUdp: Boolean,
+    seUdpPort: Int,
+    hasTcp: Boolean,
+    tcpPort: Int,
+    hasUdp: Boolean,
+    udpPort: Int,
+    hasSstp: Boolean,
+    onSelect: (VpnProtocolSelectionDialog.VpnProtocol) -> Unit,
+    onUnavailable: (Int) -> Unit,
+) {
+    Surface(color = MaterialTheme.colorScheme.background) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .navigationBarsPadding()
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(text = serverName, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            if (serverCountry.isNotEmpty()) {
+                Text(text = serverCountry, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Text(text = stringResource(R.string.connect_use_protocol), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+
+            if (hasSoftEtherTcp) {
+                ProtocolCard(
+                    title = stringResource(R.string.softether_vpn_tcp),
+                    subtitle = stringResource(R.string.protocol_available_port, seTcpPort),
+                    onClick = { onSelect(VpnProtocolSelectionDialog.VpnProtocol.SOFTEther_TCP) }
+                )
+            }
+            if (hasSoftEtherUdp) {
+                ProtocolCard(
+                    title = stringResource(R.string.softether_vpn_udp),
+                    subtitle = stringResource(R.string.protocol_available_port, seUdpPort),
+                    onClick = { onSelect(VpnProtocolSelectionDialog.VpnProtocol.SOFTEther_UDP) }
+                )
+            }
+            if (hasTcp) {
+                ProtocolCard(
+                    title = stringResource(R.string.openvpn_tcp),
+                    subtitle = stringResource(R.string.protocol_available_port, tcpPort),
+                    onClick = { onSelect(VpnProtocolSelectionDialog.VpnProtocol.OPENVPN_TCP) }
+                )
+            }
+            if (hasUdp) {
+                ProtocolCard(
+                    title = stringResource(R.string.openvpn_udp),
+                    subtitle = stringResource(R.string.protocol_available_port, udpPort),
+                    onClick = { onSelect(VpnProtocolSelectionDialog.VpnProtocol.OPENVPN_UDP) }
+                )
+            }
+            if (hasSstp) {
+                ProtocolCard(
+                    title = stringResource(R.string.connect_via_sstp),
+                    subtitle = stringResource(R.string.protocol_available_port, tcpPort),
+                    onClick = { onSelect(VpnProtocolSelectionDialog.VpnProtocol.MS_SSTP) }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProtocolCard(title: String, subtitle: String, onClick: () -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(text = title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                Text(text = subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }

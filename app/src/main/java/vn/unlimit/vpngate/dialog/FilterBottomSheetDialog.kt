@@ -8,16 +8,48 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.Toast
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuAnchorType
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.res.stringArrayResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import com.google.gson.Gson
 import vn.unlimit.vpngate.R
-import vn.unlimit.vpngate.databinding.LayoutFilterDialogBinding
 import vn.unlimit.vpngate.models.VPNGateConnectionList
-import vn.unlimit.vpngate.utils.SpinnerInit
-import vn.unlimit.vpngate.utils.SpinnerInit.OnItemSelectedIndexListener
-
+import vn.unlimit.vpngate.ui.theme.HubTheme
 
 class FilterBottomSheetDialog : BottomSheetDialogFragment() {
     companion object {
@@ -25,10 +57,6 @@ class FilterBottomSheetDialog : BottomSheetDialogFragment() {
 
         @JvmStatic
         fun newInstance(filter: VPNGateConnectionList.Filter?): FilterBottomSheetDialog {
-            // Pass the filter through arguments instead of the constructor: the
-            // FragmentManager recreates this dialog with a no-arg constructor on
-            // activity relaunch (config change), so a parameterized-only constructor
-            // would throw Fragment.InstantiationException ("Unable to start activity").
             val dialog = FilterBottomSheetDialog()
             dialog.arguments = Bundle().apply {
                 putString(ARG_FILTER, Gson().toJson(filter))
@@ -40,53 +68,27 @@ class FilterBottomSheetDialog : BottomSheetDialogFragment() {
     }
 
     private var mFilter = VPNGateConnectionList.Filter()
-    private lateinit var binding: LayoutFilterDialogBinding
+    var onButtonClickListener: OnButtonClickListener? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         mFilter = arguments?.getString(ARG_FILTER)?.let {
             try {
                 Gson().fromJson(it, VPNGateConnectionList.Filter::class.java)
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 null
             }
         } ?: VPNGateConnectionList.Filter()
     }
 
-    var onButtonClickListener: OnButtonClickListener? = null
-
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
         val dialog = BottomSheetDialog(requireActivity())
         dialog.setOnShowListener { localDialog ->
             val d = localDialog as BottomSheetDialog
-            val bottomSheet =
-                d.findViewById<FrameLayout>(com.google.android.material.R.id.design_bottom_sheet)!!
-            BottomSheetBehavior.from<FrameLayout?>(bottomSheet).state =
-                BottomSheetBehavior.STATE_EXPANDED
+            val bottomSheet = d.findViewById<FrameLayout>(com.google.android.material.R.id.design_bottom_sheet)
+            if (bottomSheet != null) BottomSheetBehavior.from(bottomSheet).state = BottomSheetBehavior.STATE_EXPANDED
         }
-
-        //
         return dialog
-    }
-
-    private val applyButtonClickListener = View.OnClickListener {
-        if (!binding.chbFilterTcp.isChecked && !binding.chbFilterUdp.isChecked && !binding.chbFilterL2tp.isChecked && !binding.chbFilterSstp.isChecked) {
-            Toast.makeText(
-                context,
-                resources.getString(R.string.must_check_at_least_1_protocol),
-                Toast.LENGTH_SHORT
-            ).show()
-            return@OnClickListener
-        }
-        mFilter.isShowTCP = binding.chbFilterTcp.isChecked
-        mFilter.isShowUDP = binding.chbFilterUdp.isChecked
-        mFilter.isShowL2TP = binding.chbFilterL2tp.isChecked
-        mFilter.isShowSSTP = binding.chbFilterSstp.isChecked
-        mFilter.ping = binding.txtPing.text.toString().toIntOrNull()
-        mFilter.speed = binding.txtSpeed.text.toString().toIntOrNull()
-        mFilter.sessionCount = binding.txtSession.text.toString().toIntOrNull()
-        onButtonClickListener?.onButtonClick(mFilter)
-        this.dismiss()
     }
 
     override fun onCreateView(
@@ -94,64 +96,180 @@ class FilterBottomSheetDialog : BottomSheetDialogFragment() {
         container: ViewGroup?,
         savedInstanceState: Bundle?
     ): View {
-        binding = LayoutFilterDialogBinding.inflate(layoutInflater)
-        binding.btnReset.setOnClickListener {
-            onButtonClickListener?.onButtonClick(null)
-            this.dismiss()
-        }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            binding.chbFilterL2tp.visibility = View.GONE
-        }
-        binding.btnApply.setOnClickListener(applyButtonClickListener)
-        bindData()
-        return binding.root
-    }
-
-    private fun bindData() {
-        val spinnerInitPing = SpinnerInit(context, binding.spinnerPingOperator)
-        val listOperator = resources.getStringArray(R.array.number_filter_operator)
-        val spinnerInitSpeed = SpinnerInit(context, binding.spinnerSpeedOperator)
-        val spinnerInitSession = SpinnerInit(context, binding.spinnerSessionOperator)
-        val listOperatorEnum = VPNGateConnectionList.NumberFilterOperator.entries.toTypedArray()
-        mFilter.isShowTCP.let { binding.chbFilterTcp.isChecked = mFilter.isShowTCP }
-        mFilter.isShowUDP.let { binding.chbFilterUdp.isChecked = mFilter.isShowUDP }
-        mFilter.isShowL2TP.let { binding.chbFilterL2tp.isChecked = mFilter.isShowL2TP && Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU }
-        mFilter.isShowSSTP.let { binding.chbFilterSstp.isChecked = mFilter.isShowSSTP }
-        mFilter.ping?.let { binding.txtPing.setText(it.toString()) }
-        mFilter.speed?.let { binding.txtSpeed.setText(it.toString()) }
-        mFilter.sessionCount?.let { binding.txtSession.setText(it.toString()) }
-        spinnerInitPing.setStringArray(
-            listOperator,
-            listOperator[listOperatorEnum.indexOf(mFilter.pingFilterOperator)]
-        )
-        spinnerInitPing.onItemSelectedIndexListener = object : OnItemSelectedIndexListener {
-            override fun onItemSelected(name: String?, index: Int) {
-                mFilter.pingFilterOperator = listOperatorEnum[index]
-            }
-
-        }
-        spinnerInitSpeed.setStringArray(
-            listOperator,
-            listOperator[listOperatorEnum.indexOf(mFilter.speedFilterOperator)]
-        )
-        spinnerInitSpeed.onItemSelectedIndexListener = object: OnItemSelectedIndexListener {
-            override fun onItemSelected(name: String?, index: Int) {
-                mFilter.speedFilterOperator = listOperatorEnum[index]
-            }
-
-        }
-        spinnerInitSession.setStringArray(
-            listOperator,
-            listOperator[listOperatorEnum.indexOf(mFilter.sessionCountFilterOperator)]
-        )
-        spinnerInitSession.onItemSelectedIndexListener = object: OnItemSelectedIndexListener {
-            override fun onItemSelected(name: String?, index: Int) {
-                mFilter.sessionCountFilterOperator = listOperatorEnum[index]
+        val initial = mFilter
+        val showL2tp = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU
+        return ComposeView(requireContext()).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                HubTheme {
+                    FilterSheetContent(
+                        initial = initial,
+                        showL2tp = showL2tp,
+                        onReset = {
+                            onButtonClickListener?.onButtonClick(null)
+                            dismiss()
+                        },
+                        onApply = { filter ->
+                            if (!filter.isShowTCP && !filter.isShowUDP && !filter.isShowL2TP && !filter.isShowSSTP) {
+                                Toast.makeText(context, resources.getString(R.string.must_check_at_least_1_protocol), Toast.LENGTH_SHORT).show()
+                                return@FilterSheetContent
+                            }
+                            onButtonClickListener?.onButtonClick(filter)
+                            dismiss()
+                        }
+                    )
+                }
             }
         }
     }
 
     interface OnButtonClickListener {
         fun onButtonClick(filter: VPNGateConnectionList.Filter?)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun FilterSheetContent(
+    initial: VPNGateConnectionList.Filter,
+    showL2tp: Boolean,
+    onReset: () -> Unit,
+    onApply: (VPNGateConnectionList.Filter) -> Unit,
+) {
+    val operators = stringArrayResource(R.array.number_filter_operator).toList()
+    val operatorEnums = VPNGateConnectionList.NumberFilterOperator.entries.toTypedArray()
+
+    var showTcp by remember { mutableStateOf(initial.isShowTCP) }
+    var showUdp by remember { mutableStateOf(initial.isShowUDP) }
+    var showL2tpChecked by remember { mutableStateOf(initial.isShowL2TP && showL2tp) }
+    var showSstp by remember { mutableStateOf(initial.isShowSSTP) }
+
+    var ping by remember { mutableStateOf(initial.ping?.toString() ?: "") }
+    var pingOp by remember { mutableStateOf(initial.pingFilterOperator) }
+    var speed by remember { mutableStateOf(initial.speed?.toString() ?: "") }
+    var speedOp by remember { mutableStateOf(initial.speedFilterOperator) }
+    var session by remember { mutableStateOf(initial.sessionCount?.toString() ?: "") }
+    var sessionOp by remember { mutableStateOf(initial.sessionCountFilterOperator) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text(text = stringResource(R.string.filter), style = MaterialTheme.typography.titleMedium)
+        Text(text = stringResource(R.string.filter_server_protocol), style = MaterialTheme.typography.titleSmall)
+        CheckRow(stringResource(R.string.show_tcp_server), showTcp) { showTcp = it }
+        CheckRow(stringResource(R.string.show_udp_server), showUdp) { showUdp = it }
+        if (showL2tp) CheckRow(stringResource(R.string.show_l2tp_server), showL2tpChecked) { showL2tpChecked = it }
+        CheckRow(stringResource(R.string.show_sstp_server), showSstp) { showSstp = it }
+
+        HorizontalDivider()
+        Text(text = stringResource(R.string.ping), style = MaterialTheme.typography.titleSmall)
+        NumberFilterRow(
+            value = ping,
+            onValueChange = { ping = it.filter(Char::isDigit) },
+            operators = operators,
+            selectedOperator = pingOp,
+            operatorEnums = operatorEnums,
+            onOperatorSelected = { pingOp = it }
+        )
+
+        Text(text = stringResource(R.string.speed), style = MaterialTheme.typography.titleSmall)
+        NumberFilterRow(
+            value = speed,
+            onValueChange = { speed = it.filter(Char::isDigit) },
+            operators = operators,
+            selectedOperator = speedOp,
+            operatorEnums = operatorEnums,
+            onOperatorSelected = { speedOp = it }
+        )
+
+        Text(text = stringResource(R.string.session), style = MaterialTheme.typography.titleSmall)
+        NumberFilterRow(
+            value = session,
+            onValueChange = { session = it.filter(Char::isDigit) },
+            operators = operators,
+            selectedOperator = sessionOp,
+            operatorEnums = operatorEnums,
+            onOperatorSelected = { sessionOp = it }
+        )
+
+        Row(modifier = Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = onReset, modifier = Modifier.weight(1f)) {
+                Text(stringResource(R.string.reset))
+            }
+            Button(onClick = {
+                val filter = VPNGateConnectionList.Filter().apply {
+                    isShowTCP = showTcp
+                    isShowUDP = showUdp
+                    isShowL2TP = showL2tpChecked
+                    isShowSSTP = showSstp
+                    this.ping = ping.toIntOrNull()
+                    this.speed = speed.toIntOrNull()
+                    this.sessionCount = session.toIntOrNull()
+                    this.pingFilterOperator = pingOp
+                    this.speedFilterOperator = speedOp
+                    this.sessionCountFilterOperator = sessionOp
+                }
+                onApply(filter)
+            }, modifier = Modifier.weight(1f)) {
+                Text(stringResource(R.string.apply))
+            }
+        }
+    }
+}
+
+@Composable
+private fun CheckRow(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().clickable { onCheckedChange(!checked) },
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+        Text(text = label, style = MaterialTheme.typography.bodyLarge)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun NumberFilterRow(
+    value: String,
+    onValueChange: (String) -> Unit,
+    operators: List<String>,
+    selectedOperator: VPNGateConnectionList.NumberFilterOperator,
+    operatorEnums: Array<VPNGateConnectionList.NumberFilterOperator>,
+    onOperatorSelected: (VPNGateConnectionList.NumberFilterOperator) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val selectedIndex = operatorEnums.indexOf(selectedOperator).coerceAtLeast(0)
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = !expanded }, modifier = Modifier.width(140.dp)) {
+            OutlinedTextField(
+                value = operators.getOrElse(selectedIndex) { operators.firstOrNull().orEmpty() },
+                onValueChange = {},
+                readOnly = true,
+                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+                modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
+                singleLine = true
+            )
+            ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                operators.forEachIndexed { index, option ->
+                    DropdownMenuItem(text = { Text(option) }, onClick = {
+                        expanded = false
+                        val enumValue = operatorEnums.getOrNull(index) ?: selectedOperator
+                        onOperatorSelected(enumValue)
+                    })
+                }
+            }
+        }
+        OutlinedTextField(
+            value = value,
+            onValueChange = onValueChange,
+            modifier = Modifier.weight(1f),
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+        )
     }
 }
