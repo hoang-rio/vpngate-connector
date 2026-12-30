@@ -4,14 +4,32 @@ import android.app.Dialog
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import android.content.DialogInterface
 import android.os.Build
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.Toast
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 import com.bumptech.glide.Glide
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
@@ -19,40 +37,26 @@ import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import com.google.firebase.analytics.FirebaseAnalytics
 import vn.unlimit.vpngate.App.Companion.instance
 import vn.unlimit.vpngate.R
-import vn.unlimit.vpngate.databinding.LayoutCopyBottomDialogBinding
 import vn.unlimit.vpngate.models.VPNGateConnection
+import vn.unlimit.vpngate.ui.theme.HubTheme
 
-/**
- * Created by hoangnd on 2/1/2018.
- */
-class CopyBottomSheetDialog : BottomSheetDialogFragment(), View.OnClickListener {
+class CopyBottomSheetDialog : BottomSheetDialogFragment() {
     private var mVpnGateConnection: VPNGateConnection? = null
-    private lateinit var binding: LayoutCopyBottomDialogBinding
 
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
-        val dialog =
-            BottomSheetDialog(requireActivity())
-
-        dialog.setOnShowListener { dialog1: DialogInterface ->
+        val dialog = BottomSheetDialog(requireActivity())
+        dialog.setOnShowListener { dialog1 ->
             try {
                 val d = dialog1 as BottomSheetDialog
-
-                val bottomSheet =
-                    checkNotNull(d.findViewById<FrameLayout>(com.google.android.material.R.id.design_bottom_sheet))
-                BottomSheetBehavior.from(bottomSheet).setState(BottomSheetBehavior.STATE_EXPANDED)
-            } catch (th: Throwable) {
-                th.printStackTrace()
+                val bottomSheet = d.findViewById<FrameLayout>(com.google.android.material.R.id.design_bottom_sheet)
+                if (bottomSheet != null) BottomSheetBehavior.from(bottomSheet).state = BottomSheetBehavior.STATE_EXPANDED
+            } catch (_: Throwable) {
             }
         }
         return dialog
     }
 
-    override fun onCreateView(
-        inflater: LayoutInflater,
-        container: ViewGroup?,
-        savedInstanceState: Bundle?
-    ): View {
-        binding = LayoutCopyBottomDialogBinding.inflate(layoutInflater)
+    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         val connection = mVpnGateConnection ?: run {
             mVpnGateConnection = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 arguments?.getParcelable(ARG_CONNECTION, VPNGateConnection::class.java)
@@ -62,53 +66,38 @@ class CopyBottomSheetDialog : BottomSheetDialogFragment(), View.OnClickListener 
             }
             mVpnGateConnection
         }
-        if (connection == null) {
-            // Fragment restored after process death without arguments: nothing to show.
-            dismissAllowingStateLoss()
-            return binding.root
+        return ComposeView(requireContext()).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                HubTheme {
+                    if (connection == null) {
+                        Text("")
+                    } else {
+                        CopySheetContent(
+                            connection = connection,
+                            onCopyIp = { copy("ip", connection.ip.orEmpty(), connection) },
+                            onCopyHost = { copy("hostname", connection.calculateHostName, connection) }
+                        )
+                    }
+                }
+            }
+        }.also {
+            if (connection == null) dismissAllowingStateLoss()
         }
-        binding.txtTitle.text = connection.ip
-        binding.btnCopyIp.setOnClickListener(this)
-        binding.btnCopyHostname.setOnClickListener(this)
-        val baseUrl = instance?.dataUtil?.baseUrl.orEmpty()
-        Glide.with(this)
-            .load(baseUrl + "/images/flags/" + connection.countryShort + ".png")
-            .placeholder(R.color.colorOverlay)
-            .error(R.color.colorOverlay)
-            .into(binding.imgFlag)
-        return binding.root
     }
 
-    override fun onClick(view: View) {
+    private fun copy(type: String, value: String, connection: VPNGateConnection) {
         try {
-            val connection = mVpnGateConnection ?: return
-            val clipboard =
-                requireActivity().getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-            var clip: ClipData? = null
-            if (view == binding.btnCopyIp) {
-                val params = Bundle()
-                params.putString("type", "ip")
-                params.putString("ip", connection.ip)
-                params.putString("hostname", connection.calculateHostName)
-                params.putString("country", connection.countryLong)
-                FirebaseAnalytics.getInstance(requireActivity().applicationContext)
-                    .logEvent("Copy", params)
-                clip = ClipData.newPlainText("text", connection.ip)
-            } else if (view == binding.btnCopyHostname) {
-                val params = Bundle()
-                params.putString("type", "hostname")
-                params.putString("ip", connection.ip)
-                params.putString("hostname", connection.calculateHostName)
-                params.putString("country", connection.countryLong)
-                FirebaseAnalytics.getInstance(requireActivity().applicationContext)
-                    .logEvent("Copy", params)
-                clip = ClipData.newPlainText("text", connection.calculateHostName)
+            val clipboard = requireActivity().getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            val params = Bundle().apply {
+                putString("type", type)
+                putString("ip", connection.ip)
+                putString("hostname", connection.calculateHostName)
+                putString("country", connection.countryLong)
             }
-            if (clip != null) {
-                clipboard.setPrimaryClip(clip)
-                Toast.makeText(context, resources.getString(R.string.copied), Toast.LENGTH_SHORT)
-                    .show()
-            }
+            FirebaseAnalytics.getInstance(requireActivity().applicationContext).logEvent("Copy", params)
+            clipboard.setPrimaryClip(ClipData.newPlainText("text", value))
+            Toast.makeText(context, resources.getString(R.string.copied), Toast.LENGTH_SHORT).show()
             dismiss()
         } catch (e: Exception) {
             e.printStackTrace()
@@ -126,6 +115,42 @@ class CopyBottomSheetDialog : BottomSheetDialogFragment(), View.OnClickListener 
                 putParcelable(ARG_CONNECTION, vpnGateConnection)
             }
             return copyBottomSheetDialog
+        }
+    }
+}
+
+@Composable
+private fun CopySheetContent(
+    connection: VPNGateConnection,
+    onCopyIp: () -> Unit,
+    onCopyHost: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            AndroidView(
+                modifier = Modifier.size(36.dp),
+                factory = { context -> ImageView(context) },
+                update = { imageView ->
+                    val baseUrl = instance?.dataUtil?.baseUrl.orEmpty()
+                    Glide.with(imageView)
+                        .load(baseUrl + "/images/flags/" + connection.countryShort + ".png")
+                        .placeholder(R.color.colorOverlay)
+                        .error(R.color.colorOverlay)
+                        .into(imageView)
+                }
+            )
+            Text(text = connection.ip.orEmpty(), style = MaterialTheme.typography.titleMedium)
+        }
+        Button(onClick = onCopyIp, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.copy_ip))
+        }
+        OutlinedButton(onClick = onCopyHost, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.copy_hostname))
         }
     }
 }

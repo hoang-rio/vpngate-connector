@@ -6,57 +6,79 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.Window
-import android.widget.CompoundButton
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.fragment.app.DialogFragment
-import vn.unlimit.vpngate.databinding.LayoutMessageDialogBinding
+import vn.unlimit.vpngate.R
+import vn.unlimit.vpngate.ui.theme.HubTheme
 import vn.unlimit.vpngate.utils.DataUtil
 
-/**
- * Created by hoangnd on 2/6/2018.
- */
-class MessageDialog : DialogFragment(), View.OnClickListener,
-    CompoundButton.OnCheckedChangeListener {
+class MessageDialog : DialogFragment() {
     private var operatorMessage: String? = null
     private var dataUtil: DataUtil? = null
-    private lateinit var binding: LayoutMessageDialogBinding
 
     override fun onCreateView(
         inflater: LayoutInflater,
         container: ViewGroup?,
         savedInstanceState: Bundle?
     ): View {
-        binding = LayoutMessageDialogBinding.inflate(layoutInflater)
-        binding.txtMessage.text = operatorMessage
-        binding.cbhHide5time.setOnCheckedChangeListener(this)
-        binding.btnClose.setOnClickListener(this)
-        return binding.root
-    }
-
-    override fun onClick(view: View) {
-        if (view == binding.btnClose) {
-            dismiss()
-        }
-    }
-
-    override fun onCheckedChanged(checkBox: CompoundButton, isChecked: Boolean) {
-        try {
-            if (checkBox == binding.cbhHide5time && isChecked) {
-                dataUtil!!.setIntSetting(DataUtil.SETTING_HIDE_OPERATOR_MESSAGE_COUNT, 5)
-            } else {
-                dataUtil!!.setIntSetting(DataUtil.SETTING_HIDE_OPERATOR_MESSAGE_COUNT, 0)
+        return ComposeView(requireContext()).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                HubTheme {
+                    var hideFiveTimes by remember { mutableStateOf(false) }
+                    Surface(shape = MaterialTheme.shapes.medium) {
+                        Column(
+                            modifier = Modifier.padding(20.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Text(text = operatorMessage.orEmpty(), style = MaterialTheme.typography.bodyMedium)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Checkbox(
+                                    checked = hideFiveTimes,
+                                    onCheckedChange = {
+                                        hideFiveTimes = it
+                                        dataUtil?.setIntSetting(
+                                            DataUtil.SETTING_HIDE_OPERATOR_MESSAGE_COUNT,
+                                            if (it) 5 else 0
+                                        )
+                                    }
+                                )
+                                Text(text = stringResource(R.string.hide_op_message_5time))
+                            }
+                            Button(onClick = { dismiss() }, modifier = Modifier.align(Alignment.End)) {
+                                Text(stringResource(R.string.close))
+                            }
+                        }
+                    }
+                }
             }
-        } catch (e: Exception) {
-            e.printStackTrace()
         }
     }
 
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
         val dialog = super.onCreateDialog(savedInstanceState)
         try {
-            // request a window without the title
             dialog.window?.requestFeature(Window.FEATURE_NO_TITLE)
-        } catch (e: Exception) {
-            e.printStackTrace()
+        } catch (_: Exception) {
         }
         return dialog
     }

@@ -6,46 +6,58 @@ import android.text.method.LinkMovementMethod
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.updatePadding
+import android.widget.TextView
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.fragment.app.Fragment
 import vn.unlimit.vpngate.App
 import vn.unlimit.vpngate.R
 import vn.unlimit.vpngate.activities.MainActivity
-import vn.unlimit.vpngate.databinding.FragmentPrivacyPolicyBinding
-import vn.unlimit.vpngate.utils.InsetUtils
+import vn.unlimit.vpngate.ui.theme.HubTheme
 import java.io.IOException
 
-class PrivacyPolicyFragment : Fragment(), View.OnClickListener {
-    private var mainActivity: MainActivity? = null
-    private lateinit var binding: FragmentPrivacyPolicyBinding
+class PrivacyPolicyFragment : Fragment() {
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
         savedInstanceState: Bundle?
-    ): View? {
-        mainActivity = activity as MainActivity?
-        binding = FragmentPrivacyPolicyBinding.inflate(layoutInflater)
-        binding.btnAccept.setOnClickListener(this)
-        binding.btnDecide.setOnClickListener(this)
-        return binding.root
-    }
-
-    override fun onViewCreated(view: View, savedInstance: Bundle?) {
-        ViewCompat.setOnApplyWindowInsetsListener(binding.rootLayout) { v, windowInsets ->
-            val insets = InsetUtils.getSystemBarsInsets(windowInsets)
-            if (insets.bottom > 0) {
-                v.updatePadding(bottom = insets.bottom)
-            } else {
-                v.updatePadding(bottom = 0)
+    ): View {
+        val mainActivity = activity as? MainActivity
+        val html = readTextFromResource().removeHtmlHeadTitleAndStyle()
+        return ComposeView(requireContext()).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                HubTheme {
+                    PrivacyPolicyScreen(
+                        html = html,
+                        onAccept = {
+                            App.instance!!.dataUtil!!.isAcceptedPrivacyPolicy = true
+                            mainActivity?.restartApp()
+                        },
+                        onDecline = { mainActivity?.finish() }
+                    )
+                }
             }
-            windowInsets
         }
-        binding.tvPolicy.movementMethod = LinkMovementMethod.getInstance()
-        binding.tvPolicy.text = Html.fromHtml(
-            readTextFromResource().removeHtmlHeadTitleAndStyle(),
-            Html.FROM_HTML_MODE_LEGACY
-        )
     }
 
     private fun readTextFromResource(): String {
@@ -63,15 +75,61 @@ class PrivacyPolicyFragment : Fragment(), View.OnClickListener {
                 Regex("<style[^>]*>.*?</style>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)),
                 ""
             )
+}
 
-    override fun onClick(view: View) {
-        if (view == binding.btnDecide) {
-            //Exit app when user decide
-            mainActivity!!.finish()
-        } else if (view == binding.btnAccept) {
-            //Start home fragment
-            App.instance!!.dataUtil!!.isAcceptedPrivacyPolicy = true
-            mainActivity!!.restartApp()
+@Composable
+private fun PrivacyPolicyScreen(
+    html: String,
+    onAccept: () -> Unit,
+    onDecline: () -> Unit,
+) {
+    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    Column(modifier = Modifier.fillMaxSize()) {
+        AndroidView(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+            factory = { context ->
+                val scroll = android.widget.ScrollView(context)
+                val tv = TextView(context).apply {
+                    movementMethod = LinkMovementMethod.getInstance()
+                    setTextIsSelectable(true)
+                    val p = (16 * context.resources.displayMetrics.density).toInt()
+                    setPadding(p, p, p, p)
+                }
+                scroll.addView(tv)
+                scroll
+            },
+            update = { scrollView ->
+                val textView = scrollView.getChildAt(0) as TextView
+                val isNight = (scrollView.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
+                textView.setTextColor(if (isNight) android.graphics.Color.parseColor("#E6EAF2") else android.graphics.Color.parseColor("#171C24"))
+                textView.setLinkTextColor(if (isNight) android.graphics.Color.parseColor("#7BA2FF") else android.graphics.Color.parseColor("#1B4ED8"))
+                textView.text = Html.fromHtml(html, Html.FROM_HTML_MODE_LEGACY)
+            }
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Button(
+                onClick = onAccept,
+                modifier = Modifier.weight(1f),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2E7D32))
+            ) {
+                Text(stringResource(R.string.btn_accept))
+            }
+            Button(
+                onClick = onDecline,
+                modifier = Modifier.weight(1f),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFC62828))
+            ) {
+                Text(stringResource(R.string.btn_decide))
+            }
         }
+    }
     }
 }

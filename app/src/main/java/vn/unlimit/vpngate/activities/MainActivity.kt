@@ -128,6 +128,7 @@ class MainActivity : AppCompatActivity(), View.OnClickListener {
     private var isInFront = false
     private lateinit var binding: ActivityMainBinding
     private var selectedFreeTab by mutableStateOf(FreeTab.SERVER_LIST)
+    private var currentScreen by mutableStateOf("home")
     private var statusTabVisible by mutableStateOf(false)
     private var privacyGate by mutableStateOf(false)
     private var hasActiveFilter by mutableStateOf(false)
@@ -169,6 +170,8 @@ class MainActivity : AppCompatActivity(), View.OnClickListener {
         outState.putString("currentUrl", currentUrl)
         outState.putString("currentTitle", currentTitle)
         outState.putString("currentFragmentTag", currentFragmentTag)
+        outState.putString("selectedFreeTab", selectedFreeTab.name)
+        outState.putString("currentScreenState", currentScreen)
         super.onSaveInstanceState(outState)
     }
 
@@ -199,6 +202,16 @@ class MainActivity : AppCompatActivity(), View.OnClickListener {
             currentUrl = savedInstanceState.getString("currentUrl")
             currentTitle = savedInstanceState.getString("currentTitle")
             currentFragmentTag = savedInstanceState.getString("currentFragmentTag")
+            val restoredTab = savedInstanceState.getString("selectedFreeTab")
+            if (restoredTab != null) {
+                selectedFreeTab = runCatching { FreeTab.valueOf(restoredTab) }.getOrDefault(FreeTab.SERVER_LIST)
+            }
+            val restoredScreen = savedInstanceState.getString("currentScreenState")
+            if (!restoredScreen.isNullOrEmpty()) {
+                currentScreen = restoredScreen
+            } else {
+                currentScreen = currentUrl ?: "home"
+            }
         }
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
@@ -302,10 +315,13 @@ class MainActivity : AppCompatActivity(), View.OnClickListener {
                 val title = if (privacyGate) {
                     stringResource(R.string.privacy_policy_title)
                 } else {
-                    when (selectedFreeTab) {
-                        FreeTab.SERVER_LIST -> stringResource(R.string.app_name)
-                        FreeTab.STATUS -> stringResource(R.string.status)
-                        FreeTab.SETTINGS -> stringResource(R.string.setting)
+                    when (currentScreen) {
+                        "status" -> stringResource(R.string.status)
+                        "setting" -> stringResource(R.string.setting)
+                        "help" -> stringResource(R.string.help)
+                        "about" -> stringResource(R.string.about)
+                        "privacy-policy" -> stringResource(R.string.privacy_policy_title)
+                        else -> stringResource(R.string.app_name)
                     }
                 }
                 HubTopAppBar(
@@ -507,6 +523,7 @@ class MainActivity : AppCompatActivity(), View.OnClickListener {
         when (tab) {
             FreeTab.SERVER_LIST -> {
                 selectedFreeTab = tab
+                updateSearchBarVisibility()
                 if (vpnGateConnectionList == null || vpnGateConnectionList!!.size() == 0) {
                     callDataServer()
                 }
@@ -528,12 +545,14 @@ class MainActivity : AppCompatActivity(), View.OnClickListener {
                     return
                 }
                 selectedFreeTab = tab
+                updateSearchBarVisibility()
                 replaceFragment("status")
                 disallowLoadHome = true
             }
 
             FreeTab.SETTINGS -> {
                 selectedFreeTab = tab
+                updateSearchBarVisibility()
                 replaceFragment("setting")
             }
         }
@@ -936,6 +955,10 @@ class MainActivity : AppCompatActivity(), View.OnClickListener {
         }
     }
 
+    fun replaceFragmentForSettings(url: String) {
+        replaceFragment(url)
+    }
+
     private fun replaceFragment(url: String?) {
         try {
             Log.d(TAG, "replaceFragment: $url")
@@ -947,6 +970,7 @@ class MainActivity : AppCompatActivity(), View.OnClickListener {
                     binding.incError.lnError.visibility = View.GONE
                 }
                 currentUrl = url
+                currentScreen = url
                 var fragment: Fragment? = null
                 var tag: String? = ""
                 var title = resources.getString(R.string.app_name)
