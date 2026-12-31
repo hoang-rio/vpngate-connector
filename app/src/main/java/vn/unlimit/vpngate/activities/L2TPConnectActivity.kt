@@ -11,6 +11,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -20,6 +21,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -106,16 +109,29 @@ class L2TPConnectActivity : AppCompatActivity() {
 
         setContent {
             HubTheme(context = if (isPaid) HubUiContext.PAID else HubUiContext.FREE) {
+                val barColors = vn.unlimit.vpngate.ui.components.hubTopBarColors(
+                    if (isPaid) HubUiContext.PAID else HubUiContext.FREE
+                )
                 Scaffold(
                     topBar = {
-                        TopAppBar(
-                            title = { Text(title, maxLines = 1) },
-                            navigationIcon = {
-                                IconButton(onClick = { onBackPressedDispatcher.onBackPressed() }) {
-                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.close))
-                                }
-                            }
-                        )
+                        androidx.compose.material3.Surface(color = barColors.containerColor) {
+                            TopAppBar(
+                                title = { Text(title, maxLines = 1) },
+                                navigationIcon = {
+                                    IconButton(onClick = { onBackPressedDispatcher.onBackPressed() }) {
+                                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.close))
+                                    }
+                                },
+                                windowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
+                                modifier = Modifier.statusBarsPadding(),
+                                colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
+                                    containerColor = barColors.containerColor,
+                                    titleContentColor = barColors.contentColor,
+                                    navigationIconContentColor = barColors.contentColor,
+                                    actionIconContentColor = barColors.contentColor,
+                                )
+                            )
+                        }
                     },
                     bottomBar = {
                         if (showAd.value) {
@@ -152,12 +168,11 @@ class L2TPConnectActivity : AppCompatActivity() {
             if (isFinishing || isDestroyed) return@Runnable
             try {
                 adView = AdView(applicationContext)
-                val params = RelativeLayout.LayoutParams(
-                    RelativeLayout.LayoutParams.WRAP_CONTENT,
-                    RelativeLayout.LayoutParams.WRAP_CONTENT
+                val params = android.widget.FrameLayout.LayoutParams(
+                    android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,
+                    android.widget.FrameLayout.LayoutParams.WRAP_CONTENT
                 ).apply {
-                    addRule(RelativeLayout.CENTER_HORIZONTAL, RelativeLayout.TRUE)
-                    addRule(RelativeLayout.ALIGN_PARENT_BOTTOM, RelativeLayout.TRUE)
+                    gravity = android.view.Gravity.CENTER_HORIZONTAL or android.view.Gravity.BOTTOM
                 }
                 adView!!.layoutParams = params
                 container.addView(adView)
@@ -206,65 +221,79 @@ private fun L2tpContent(
     Column(
         modifier = modifier
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+            .padding(vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Text(text = hint, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            text = hint,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+        )
+        Text(
+            text = stringResource(R.string.l2tp_connect_add),
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier.padding(horizontal = 16.dp)
+        )
 
-        OutlinedCard(shape = MaterialTheme.shapes.large) {
-            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(stringResource(R.string.l2tp_connect_add), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+        SelectionContainer(modifier = Modifier.align(Alignment.CenterHorizontally)) {
+            androidx.compose.foundation.layout.Box(
+                modifier = Modifier
+                    .size(width = 350.dp, height = 600.dp)
+            ) {
                 Image(
                     painter = painterResource(R.drawable.add_vpn_connection),
                     contentDescription = null,
-                    modifier = Modifier.fillMaxWidth().height(180.dp),
-                    contentScale = ContentScale.Fit
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.FillBounds
                 )
-                SelectionContainer {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        L2tpField(label = "Endpoint", value = endpoint)
-                        L2tpField(label = "IPSec pre-shared key", value = sharedSecret)
-                        L2tpField(label = "Username", value = username)
-                        L2tpField(label = "Password", value = password)
-                    }
-                }
+                Text(
+                    text = endpoint,
+                    modifier = Modifier.padding(start = 21.dp, top = 217.dp).background(androidx.compose.ui.graphics.Color.White),
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Text(
+                    text = sharedSecret,
+                    modifier = Modifier.padding(start = 21.dp, top = 337.dp).background(androidx.compose.ui.graphics.Color.White),
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Text(
+                    text = username,
+                    modifier = Modifier.padding(start = 21.dp, top = 413.dp).width(180.dp).background(androidx.compose.ui.graphics.Color.White),
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Text(
+                    text = password,
+                    modifier = Modifier.padding(start = 21.dp, top = 455.dp).width(180.dp).background(androidx.compose.ui.graphics.Color.White),
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
             }
         }
 
-        OutlinedCard(shape = MaterialTheme.shapes.large) {
-            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(stringResource(R.string.l2tp_tap_to_connect), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                Image(
-                    painter = painterResource(R.drawable.connected_vpn),
-                    contentDescription = null,
-                    modifier = Modifier.fillMaxWidth().height(220.dp),
-                    contentScale = ContentScale.Fit
-                )
-            }
-        }
-
-        Spacer(Modifier.height(8.dp))
-    }
-}
-
-@Composable
-private fun L2tpField(label: String, value: String) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.Top
-    ) {
         Text(
-            text = label,
+            text = stringResource(R.string.l2tp_tap_to_connect),
             style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.weight(0.45f)
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier.padding(horizontal = 16.dp)
         )
-        Text(
-            text = value,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(0.55f)
+        Image(
+            painter = painterResource(R.drawable.connected_vpn),
+            contentDescription = null,
+            modifier = Modifier
+                .padding(horizontal = 8.dp)
+                .align(Alignment.CenterHorizontally)
+                .size(width = 350.dp, height = 600.dp),
+            contentScale = ContentScale.FillBounds
         )
+        Spacer(Modifier.height(16.dp))
     }
 }
