@@ -161,6 +161,8 @@ class DetailActivity : AppCompatActivity(), View.OnClickListener, VpnStatus.Stat
     private var detailIsConnected by mutableStateOf(false)
     private var detailIsConnecting by mutableStateOf(false)
     private var detailExcludeAppsText by mutableStateOf("")
+    private var detailShowImport by mutableStateOf(false)
+    private var detailHasOpenVpnInstalled by mutableStateOf(false)
     private var detailShowSoftEther by mutableStateOf(false)
     private lateinit var vpnProfile: VpnProfile
     private var mInterstitialAd: InterstitialAd? = null
@@ -182,6 +184,7 @@ class DetailActivity : AppCompatActivity(), View.OnClickListener, VpnStatus.Stat
     private val disconnectCooldownMS = 1000L // 1 second cooldown after disconnect
     private var pendingSoftEtherUseTcp: Boolean = true // Track pending SoftEther connection protocol
     private var notificationPermissionRequested = false // Track if we've already requested notification permission
+    private var pendingImportUseUdp: Boolean? = null
     private var adMobInitRunnable: Runnable? = null
     private var interstitialInitRunnable: Runnable? = null
 
@@ -918,37 +921,50 @@ class DetailActivity : AppCompatActivity(), View.OnClickListener, VpnStatus.Stat
     private fun handleImport(useUdp: Boolean) {
         loadAds()
         val data = if (useUdp) {
-            mVpnGateConnection!!.openVpnConfigDataUdp
+            mVpnGateConnection?.openVpnConfigDataUdp
         } else {
-            mVpnGateConnection!!.getOpenVpnConfigDataString()
+            mVpnGateConnection?.getOpenVpnConfigDataString()
+        }
+        if (data.isNullOrEmpty()) {
+            Toast.makeText(applicationContext, "OpenVPN config is empty", Toast.LENGTH_SHORT).show()
+            return
         }
         try {
-            while (ContextCompat.checkSelfPermission(
-                    this,
-                    Manifest.permission.WRITE_EXTERNAL_STORAGE
-                ) != PackageManager.PERMISSION_GRANTED
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
+                ContextCompat.checkSelfPermission(this, Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED
             ) {
-                ActivityCompat.requestPermissions(
-                    this,
-                    arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE),
-                    100
-                )
+                pendingImportUseUdp = useUdp
+                ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE), REQUEST_WRITE_STORAGE_PERMISSION)
+                return
             }
             val fileName = mVpnGateConnection!!.getName(useUdp) + ".ovpn"
-            val writeFile = File(
-                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
-                fileName
-            )
-            val fileOutputStream = FileOutputStream(writeFile)
-            fileOutputStream.write(data!!.toByteArray())
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val values = android.content.ContentValues().apply {
+                    put(android.provider.MediaStore.Downloads.DISPLAY_NAME, fileName)
+                    put(android.provider.MediaStore.Downloads.MIME_TYPE, "application/x-openvpn-profile")
+                    put(android.provider.MediaStore.Downloads.IS_PENDING, 1)
+                }
+                val resolver = contentResolver
+                val uri = resolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                    ?: throw IllegalStateException("Cannot create download entry")
+                resolver.openOutputStream(uri)?.use { it.write(data.toByteArray()) }
+                    ?: throw IllegalStateException("Cannot open download stream")
+                values.clear()
+                values.put(android.provider.MediaStore.Downloads.IS_PENDING, 0)
+                resolver.update(uri, values, null, null)
+            } else {
+                val writeFile = File(
+                    Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+                    fileName
+                )
+                FileOutputStream(writeFile).use { it.write(data.toByteArray()) }
+            }
             Toast.makeText(
                 applicationContext,
                 getString(R.string.saved_ovpn_file_in, "Download/$fileName"),
                 Toast.LENGTH_LONG
             ).show()
-            val handler = Handler(Looper.getMainLooper())
-            handler.postDelayed({
-                val packageManager = packageManager
+            Handler(Looper.getMainLooper()).postDelayed({
                 val intent = packageManager.getLaunchIntentForPackage("net.openvpn.openvpn")
                 if (intent != null) {
                     intent.action = Intent.ACTION_VIEW
@@ -957,6 +973,7 @@ class DetailActivity : AppCompatActivity(), View.OnClickListener, VpnStatus.Stat
             }, 500)
         } catch (e: Exception) {
             Log.e(TAG, "handleImport error", e)
+            Toast.makeText(applicationContext, "Error saving OpenVPN config", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -1017,11 +1034,13 @@ class DetailActivity : AppCompatActivity(), View.OnClickListener, VpnStatus.Stat
         detailCheckIpVisible = binding.txtCheckIp.visibility == View.VISIBLE
         detailConnectEnabled = binding.btnConnect.isEnabled
         detailIsConnected = isCurrent && (checkStatus() || isSSTPConnected || isSoftEtherConnected)
-        detailIsConnecting = isConnecting || isSoftEtherConnecting
+        detailIsConnecting = !detailIsConnected && (isConnecting || isSoftEtherConnecting || (isSSTPConnectOrDisconnecting && !isSSTPConnected))
         val connectText = binding.btnConnect.text?.toString().orEmpty()
         detailConnectLabel = connectText
         val excludeCount = try { excludeAppsManager.getExcludedAppsCount() } catch (_: Exception) { -1 }
         detailExcludeAppsText = if (excludeCount >= 0) getString(R.string.exclude_apps_text, excludeCount) else binding.btnExcludeApps.text?.toString().orEmpty()
+        detailShowImport = App.isImportToOpenVPN
+        detailHasOpenVpnInstalled = try { dataUtil.hasOpenVPNInstalled() } catch (_: Exception) { false }
     }
 
     private fun setupComposeBody() {
@@ -1065,18 +1084,20 @@ class DetailActivity : AppCompatActivity(), View.OnClickListener, VpnStatus.Stat
                         }
 
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(stringResource(R.string.status), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            Text(stringResource(R.string.status), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
                             androidx.compose.material3.OutlinedCard(
                                 shape = RoundedCornerShape(20.dp)
                             ) {
                                 Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                     Text(
-                                        detailStatusText.ifEmpty { stringResource(R.string.connect_to_this_server) },
+                                        detailStatusText.ifEmpty { stringResource(R.string.status_not_connected) },
                                         style = MaterialTheme.typography.bodyLarge,
                                         fontWeight = FontWeight.Medium,
-                                        color = if (detailIsConnected) {
-                                            if (vn.unlimit.vpngate.ui.theme.hubTokens().isDark) vn.unlimit.vpngate.ui.theme.StatusConnectedDark else vn.unlimit.vpngate.ui.theme.StatusConnected
-                                        } else MaterialTheme.colorScheme.onSurface
+                                        color = when {
+                                            detailIsConnected -> if (vn.unlimit.vpngate.ui.theme.hubTokens().isDark) vn.unlimit.vpngate.ui.theme.StatusConnectedDark else vn.unlimit.vpngate.ui.theme.StatusConnected
+                                            detailIsConnecting -> if (vn.unlimit.vpngate.ui.theme.hubTokens().isDark) vn.unlimit.vpngate.ui.theme.StatusConnectingDark else vn.unlimit.vpngate.ui.theme.StatusConnecting
+                                            else -> MaterialTheme.colorScheme.onSurface
+                                        }
                                     )
                                     if (detailNetStatsVisible && detailNetStats.isNotEmpty()) {
                                         Text(detailNetStats, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -1091,7 +1112,7 @@ class DetailActivity : AppCompatActivity(), View.OnClickListener, VpnStatus.Stat
                         }
 
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text("Stats", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            Text(stringResource(R.string.metrics), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     DetailStatTile(stringResource(R.string.ping), detailPing.ifEmpty { "-" }, Modifier.weight(1f))
@@ -1114,7 +1135,7 @@ class DetailActivity : AppCompatActivity(), View.OnClickListener, VpnStatus.Stat
 
                         androidx.compose.material3.OutlinedCard(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
                             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("Protocol", fontWeight = FontWeight.SemiBold)
+                                Text(stringResource(R.string.protocol), fontWeight = FontWeight.SemiBold)
                                 val includeUdp = dataUtil.getBooleanSetting(DataUtil.INCLUDE_UDP_SERVER, true)
                                 val protocols = vn.unlimit.vpngate.ui.components.buildVpnProtocolLabels(
                                     tcpPort = detailTcpPort.toIntOrNull() ?: 0,
@@ -1132,7 +1153,7 @@ class DetailActivity : AppCompatActivity(), View.OnClickListener, VpnStatus.Stat
                                     protocols.forEach { label -> vn.unlimit.vpngate.ui.components.HubProtocolPill(label) }
                                     if (protocols.isEmpty()) Text("-", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
-                                Text("Log: ${detailLogType.ifEmpty { "-" }}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("${stringResource(R.string.log)}: ${detailLogType.ifEmpty { "-" }}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
 
@@ -1141,6 +1162,31 @@ class DetailActivity : AppCompatActivity(), View.OnClickListener, VpnStatus.Stat
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(detailExcludeAppsText.ifEmpty { stringResource(R.string.exclude_apps_text, 0) })
+                        }
+                        if (detailShowImport) {
+                            if (detailHasOpenVpnInstalled) {
+                                androidx.compose.material3.OutlinedButton(
+                                    onClick = { binding.btnSaveConfigFile.performClick() },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(stringResource(R.string.save_config_file))
+                                }
+                            } else {
+                                androidx.compose.material3.OutlinedButton(
+                                    onClick = { binding.btnInstallOpenvpn.performClick() },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(stringResource(R.string.install_openvpn))
+                                }
+                            }
+                        }
+                        if (detailL2tpSupport) {
+                            androidx.compose.material3.OutlinedButton(
+                                onClick = { binding.btnL2tpConnect.performClick() },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(stringResource(R.string.connect_via_l2tp))
+                            }
                         }
                         Spacer(Modifier.height(16.dp))
                     }
@@ -2068,6 +2114,14 @@ class DetailActivity : AppCompatActivity(), View.OnClickListener, VpnStatus.Stat
                 continueSoftEtherConnection(pendingSoftEtherUseTcp)
                 return
             }
+            REQUEST_WRITE_STORAGE_PERMISSION -> {
+                val useUdp = pendingImportUseUdp
+                pendingImportUseUdp = null
+                if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED && useUdp != null) {
+                    handleImport(useUdp)
+                }
+                return
+            }
         }
     }
 
@@ -2079,6 +2133,7 @@ class DetailActivity : AppCompatActivity(), View.OnClickListener, VpnStatus.Stat
         const val START_VPN_PROFILE: Int = 70
         const val START_VPN_SSTP: Int = 80
         const val REQUEST_NOTIFICATION_PERMISSION: Int = 90
+        const val REQUEST_WRITE_STORAGE_PERMISSION: Int = 100
         const val ACTION_VPN_CONNECT: String = "kittoku.osc.connect"
         const val ACTION_VPN_DISCONNECT: String = "kittoku.osc.disconnect"
         private const val TAG = "DetailActivity"

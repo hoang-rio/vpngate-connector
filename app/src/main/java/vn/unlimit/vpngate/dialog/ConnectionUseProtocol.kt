@@ -56,15 +56,17 @@ class ConnectionUseProtocol : BottomSheetDialogFragment() {
         container: ViewGroup?,
         savedInstanceState: Bundle?
     ): View {
+        fun portLabel(prefix: String, port: Int?): String =
+            if (port != null && port > 0) "$prefix:$port" else prefix
         val tcpText = when {
-            mVpnGateConnection != null -> "TCP ${mVpnGateConnection!!.tcpPort}"
-            paidServer != null -> "TCP ${paidServer!!.tcpPort}"
-            else -> "TCP"
+            mVpnGateConnection != null -> portLabel("OVPN TCP", mVpnGateConnection!!.tcpPort)
+            paidServer != null -> portLabel("OVPN TCP", paidServer!!.tcpPort)
+            else -> "OVPN TCP"
         }
         val udpText = when {
-            mVpnGateConnection != null -> "UDP ${mVpnGateConnection!!.udpPort}"
-            paidServer != null -> "UDP ${paidServer!!.udpPort}"
-            else -> "UDP"
+            mVpnGateConnection != null -> portLabel("OVPN UDP", mVpnGateConnection!!.udpPort)
+            paidServer != null -> portLabel("OVPN UDP", paidServer!!.udpPort)
+            else -> "OVPN UDP"
         }
         val isPaid = paidServer != null
         return ComposeView(requireContext()).apply {
@@ -129,20 +131,25 @@ private fun ProtocolChoiceContent(
             .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text(text = stringResource(R.string.connect_use_protocol), style = MaterialTheme.typography.titleMedium)
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Button(
-                onClick = { onSelect(false) },
-                modifier = Modifier.weight(1f),
-                colors = if (isPaid) ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.tertiary) else ButtonDefaults.buttonColors()
-            ) {
-                Text(tcpText)
-            }
-            Button(
-                onClick = { onSelect(true) },
-                modifier = Modifier.weight(1f)
-            ) {
-                Text(udpText)
+        Text(text = stringResource(R.string.connect_use_protocol), style = MaterialTheme.typography.titleLarge)
+        androidx.compose.material3.OutlinedCard(shape = MaterialTheme.shapes.large) {
+            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(text = stringResource(R.string.protocol), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Button(
+                        onClick = { onSelect(false) },
+                        modifier = Modifier.weight(1f),
+                        colors = if (isPaid) ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.tertiary) else ButtonDefaults.buttonColors()
+                    ) {
+                        Text(tcpText)
+                    }
+                    Button(
+                        onClick = { onSelect(true) },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(udpText)
+                    }
+                }
             }
         }
     }

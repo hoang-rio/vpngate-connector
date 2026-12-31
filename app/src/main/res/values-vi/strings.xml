@@ -84,7 +84,8 @@
     <!-- Detail -->
     <string name="total_user">Tổng người dùng</string>
     <string name="total_traffic">Tổng lưu lượng</string>
-    <string name="log_type">Log type</string>
+    <string name="log">Nhật ký</string>
+    <string name="log_type">Loại nhật ký</string>
     <string name="connect_to_this_server">Kết nối đến server này</string>
     <string name="install_openvpn">Cài đặt OpenVPN Connect</string>
     <string name="save_config_file">Lưu file cấu hình OpenVPN</string>
@@ -137,6 +138,9 @@
     <string name="clear_statistics">Xóa thống kê</string>
     <string name="get_pro_version">Mua bản Pro</string>
     <string name="status">Trạng thái</string>
+    <string name="status_not_connected">Chưa kết nối</string>
+    <string name="protocol">Giao thức</string>
+    <string name="metrics">Thông số</string>
     <string name="tap_to_disconnect">Bấm nút để ngắt kết nối với %1$s</string>
     <string name="tap_to_connect_last">Bấm nút để kết nối đến %1$s</string>
     <string name="connected_to">Đã kết nối đến %1$s</string>

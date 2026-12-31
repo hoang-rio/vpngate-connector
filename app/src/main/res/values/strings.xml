@@ -93,6 +93,7 @@
     <!-- Detail -->
     <string name="total_user">Total user</string>
     <string name="total_traffic">Total traffic</string>
+    <string name="log">Log</string>
     <string name="log_type">Log type</string>
     <string name="connect_to_this_server">Connect to this server</string>
     <string name="install_openvpn">Install OpenVPN Connect</string>
@@ -157,6 +158,9 @@
     <string name="clear_statistics">Clear statistics</string>
     <string name="get_pro_version">Get Pro version</string>
     <string name="status">Status</string>
+    <string name="status_not_connected">Not connected</string>
+    <string name="protocol">Protocol</string>
+    <string name="metrics">Metrics</string>
     <string name="tap_to_disconnect">Tap button to disconnect from %1$s</string>
     <string name="tap_to_connect_last">Tap button to connect to %1$s</string>
     <string name="connected_to">Connected to %1$s</string>

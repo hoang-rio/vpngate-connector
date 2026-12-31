@@ -81,13 +81,14 @@ class App : Application() {
             ) DetailActivity::class.java else MainActivity::class.java
         )
         paidServerUtil = PaidServerUtil(this)
-        FirebaseRemoteConfig.getInstance().fetchAndActivate()
+        val remoteConfig = FirebaseRemoteConfig.getInstance()
+        isImportToOpenVPN = remoteConfig.getBoolean("vpn_import_open_vpn")
+        remoteConfig.fetchAndActivate()
             .addOnCompleteListener { task: Task<Boolean> ->
                 if (task.isSuccessful) {
                     val updated = task.result
                     Log.e(TAG, "RemoteConfigUpdated:$updated")
-                    isImportToOpenVPN =
-                        FirebaseRemoteConfig.getInstance().getBoolean("vpn_import_open_vpn")
+                    isImportToOpenVPN = remoteConfig.getBoolean("vpn_import_open_vpn")
                 }
             }
         try {

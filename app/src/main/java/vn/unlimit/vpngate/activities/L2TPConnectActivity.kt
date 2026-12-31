@@ -234,6 +234,7 @@ private fun L2tpContent(
             text = stringResource(R.string.l2tp_connect_add),
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.padding(horizontal = 16.dp)
         )
 
@@ -283,6 +284,7 @@ private fun L2tpContent(
             text = stringResource(R.string.l2tp_tap_to_connect),
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.padding(horizontal = 16.dp)
         )
         Image(

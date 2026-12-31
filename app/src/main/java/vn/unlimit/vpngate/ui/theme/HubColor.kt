@@ -42,7 +42,8 @@ val PaidOnContainerDark = Color(0xFFD7FBEA)
 // Status semantics
 val StatusConnected = Color(0xFF1B7F4B)
 val StatusConnectedDark = Color(0xFF34D399)
-val StatusConnecting = HubPrimaryLight
+val StatusConnecting = Color(0xFFD97706)
+val StatusConnectingDark = Color(0xFFFBBF24)
 val StatusError = Color(0xFFBA1A1A)
 
 val HubLightColorScheme = lightColorScheme(
