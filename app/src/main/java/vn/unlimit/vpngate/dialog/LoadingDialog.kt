@@ -70,6 +70,9 @@ class LoadingDialog : DialogFragment() {
         try {
             dialog.setCanceledOnTouchOutside(false)
             dialog.window?.requestFeature(Window.FEATURE_NO_TITLE)
+            dialog.window?.setBackgroundDrawable(
+                android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT)
+            )
         } catch (_: Exception) {
         }
         return dialog
