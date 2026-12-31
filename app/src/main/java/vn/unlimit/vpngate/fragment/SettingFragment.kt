@@ -80,12 +80,25 @@ class SettingFragment : Fragment() {
                         onOpenHelp = { (activity as? MainActivity)?.replaceFragmentForSettings("help") },
                         onOpenAbout = { (activity as? MainActivity)?.replaceFragmentForSettings("about") },
                         onOpenGetPro = {
-                            try {
-                                startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("market://details?id=vn.unlimit.vpngatepro")))
+                            val launched = try {
+                                val launchIntent = requireContext().packageManager.getLaunchIntentForPackage("vn.unlimit.vpngatepro")
+                                if (launchIntent != null) {
+                                    startActivity(launchIntent)
+                                    true
+                                } else {
+                                    false
+                                }
                             } catch (_: Exception) {
+                                false
+                            }
+                            if (!launched) {
                                 try {
-                                    startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://play.google.com/store/apps/details?id=vn.unlimit.vpngatepro")))
-                                } catch (_: Exception) { }
+                                    startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("market://details?id=vn.unlimit.vpngatepro")))
+                                } catch (_: Exception) {
+                                    try {
+                                        startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://play.google.com/store/apps/details?id=vn.unlimit.vpngatepro")))
+                                    } catch (_: Exception) { }
+                                }
                             }
                         },
                         onSendClearCache = { sendClearCache() },
