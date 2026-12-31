@@ -353,6 +353,8 @@ class BuyDataFragment : Fragment(), View.OnClickListener, OnItemClickListener {
             ConsumeParams.newBuilder()
                 .setPurchaseToken(purchase.purchaseToken)
                 .build()
+        val vm = purchaseViewModel
+        val productDetails = buyingProductDetails
         billingClient!!.consumeAsync(consumeParams) { billingResult, _ ->
             if (billingResult.responseCode == BillingClient.BillingResponseCode.OK) {
                 Log.i(
@@ -361,9 +363,15 @@ class BuyDataFragment : Fragment(), View.OnClickListener, OnItemClickListener {
                         purchase.products[0]
                     )
                 )
-                requireActivity().runOnUiThread {
-                    purchaseViewModel?.createPurchase(purchase, buyingProductDetails!!)
+                android.os.Handler(android.os.Looper.getMainLooper()).post {
+                    if (vm == null || productDetails == null) {
+                        Log.w(TAG, "Missing purchase context after consume success")
+                        return@post
+                    }
+                    vm.createPurchase(purchase, productDetails)
                 }
+            } else {
+                Log.w(TAG, "Consume purchase failed: ${billingResult.responseCode} ${billingResult.debugMessage}")
             }
         }
     }
