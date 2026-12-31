@@ -143,7 +143,8 @@ class PaidServerActivity : AppCompatActivity() {
                     R.id.navigation_profile,
                     R.id.navigation_change_pass,
                     R.id.navigation_notification_setting,
-                    R.id.navigation_purchase_history
+                    R.id.navigation_purchase_history,
+                    R.id.navigation_buy_data
                 )
                 val isSubPage = currentPaidDestinationId !in setOf(R.id.navigation_home, R.id.navigation_server_list, R.id.navigation_personal)
                 val isComposeManagedSubPage = currentPaidDestinationId in composeManagedSubPages
@@ -154,7 +155,7 @@ class PaidServerActivity : AppCompatActivity() {
                     R.id.navigation_change_pass -> R.string.personal_change_password
                     R.id.navigation_notification_setting -> R.string.personal_notification_setting
                     R.id.navigation_purchase_history -> R.string.title_purchase_history
-                    R.id.navigation_buy_data -> if (isComposeManagedSubPage) R.string.title_buy_data else R.string.title_home
+                    R.id.navigation_buy_data -> R.string.title_buy_data
                     else -> R.string.title_home
                 }
                 HubTopAppBar(

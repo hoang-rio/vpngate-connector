@@ -372,15 +372,15 @@ class HomeFragment : Fragment(), View.OnClickListener {
                             ActionTile(
                                 title = stringResource(R.string.action_buy_data),
                                 modifier = Modifier.weight(1f),
-                                container = MaterialTheme.colorScheme.primaryContainer,
-                                content = MaterialTheme.colorScheme.onPrimaryContainer,
+                                container = androidx.compose.ui.graphics.Color(0xFF4CAF50),
+                                content = androidx.compose.ui.graphics.Color.White,
                                 onClick = { findNavController().navigate(R.id.navigation_buy_data) }
                             )
                             ActionTile(
                                 title = stringResource(R.string.action_purchase_history),
                                 modifier = Modifier.weight(1f),
-                                container = MaterialTheme.colorScheme.secondaryContainer,
-                                content = MaterialTheme.colorScheme.onSecondaryContainer,
+                                container = androidx.compose.ui.graphics.Color(0xFF2196F3),
+                                content = androidx.compose.ui.graphics.Color.White,
                                 onClick = { findNavController().navigate(R.id.navigation_purchase_history) }
                             )
                         }

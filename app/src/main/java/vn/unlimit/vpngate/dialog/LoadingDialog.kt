@@ -25,20 +25,24 @@ import vn.unlimit.vpngate.R
 import vn.unlimit.vpngate.ui.theme.HubTheme
 
 class LoadingDialog : DialogFragment() {
-    private var loadingText: String? = null
 
     companion object {
+        private const val ARG_LOADING_TEXT = "loading_text"
+
         fun newInstance(loadingText: String): LoadingDialog {
-            val loadingDialog = LoadingDialog()
-            loadingDialog.loadingText = loadingText
-            return loadingDialog
+            return LoadingDialog().apply {
+                arguments = Bundle().apply { putString(ARG_LOADING_TEXT, loadingText) }
+            }
         }
 
         fun newInstance(): LoadingDialog {
-            val loadingDialog = LoadingDialog()
-            loadingDialog.loadingText = App.instance!!.getString(R.string.default_loading_text)
-            return loadingDialog
+            return newInstance(App.instance!!.getString(R.string.default_loading_text))
         }
+    }
+
+    private fun resolveLoadingText(): String {
+        return arguments?.getString(ARG_LOADING_TEXT)
+            ?: App.instance!!.getString(R.string.default_loading_text)
     }
 
     override fun onCreateView(
@@ -46,6 +50,7 @@ class LoadingDialog : DialogFragment() {
         container: ViewGroup?,
         savedInstanceState: Bundle?
     ): View {
+        val loadingText = resolveLoadingText()
         return ComposeView(requireContext()).apply {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
             setContent {
@@ -57,7 +62,7 @@ class LoadingDialog : DialogFragment() {
                             horizontalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
                             CircularProgressIndicator()
-                            Text(text = loadingText.orEmpty(), style = MaterialTheme.typography.bodyMedium)
+                            Text(text = loadingText, style = MaterialTheme.typography.bodyMedium)
                         }
                     }
                 }

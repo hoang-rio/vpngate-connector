@@ -18,6 +18,7 @@ class PurchaseViewModel(application: Application) : BaseViewModel(application) {
     }
 
     var errorCode: Int? = null
+    var purchaseInProgress: Boolean = false
     private var purchaseApiService: PurchaseApiService =
         retrofit.create(PurchaseApiService::class.java)
     var purchaseList: MutableLiveData<ArrayList<PurchaseHistory>> = MutableLiveData(ArrayList())

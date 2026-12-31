@@ -8,10 +8,38 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Toast
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.ViewModelProvider
 import androidx.navigation.fragment.findNavController
-import androidx.recyclerview.widget.LinearLayoutManager
 import com.android.billingclient.api.BillingClient
 import com.android.billingclient.api.BillingClientStateListener
 import com.android.billingclient.api.BillingFlowParams
@@ -31,30 +59,31 @@ import vn.unlimit.vpngate.App
 import vn.unlimit.vpngate.R
 import vn.unlimit.vpngate.activities.paid.LoginActivity
 import vn.unlimit.vpngate.activities.paid.PaidServerActivity
-import vn.unlimit.vpngate.adapter.OnItemClickListener
-import vn.unlimit.vpngate.adapter.SkuDetailsAdapter
-import vn.unlimit.vpngate.databinding.FragmentBuyDataBinding
 import vn.unlimit.vpngate.dialog.LoadingDialog
+import vn.unlimit.vpngate.ui.theme.HubTheme
+import vn.unlimit.vpngate.ui.theme.HubUiContext
 import vn.unlimit.vpngate.viewmodels.PurchaseViewModel
 import vn.unlimit.vpngate.viewmodels.UserViewModel
 import java.util.Collections
 
-class BuyDataFragment : Fragment(), View.OnClickListener, OnItemClickListener {
-    private lateinit var binding: FragmentBuyDataBinding
+class BuyDataFragment : Fragment() {
     private var listSkus: Array<String>? = null
     private var dataUtil = App.instance!!.dataUtil!!
     private var paidServerUtil = App.instance!!.paidServerUtil!!
     private var billingClient: BillingClient? = null
-    private var skuDetailsAdapter: SkuDetailsAdapter? = null
     private var isBillingDisconnected = false
     private var isBillingReady = false
     private var userViewModel: UserViewModel? = null
     private var buyingProductDetails: ProductDetails? = null
-    private var isClickedBuyData = false
     private var isAttached = false
     private var loadingDialog: LoadingDialog? = null
     private var paidServerActivity: PaidServerActivity? = null
     private var purchaseViewModel: PurchaseViewModel? = null
+
+    private var dataSizeText by mutableStateOf("")
+    private var skuList by mutableStateOf<List<ProductDetails>>(emptyList())
+    private var isSkuLoading by mutableStateOf(false)
+
     private val purchasesUpdatedListener =
         PurchasesUpdatedListener { billingResult, purchases ->
             if (billingResult.responseCode == BillingClient.BillingResponseCode.OK && purchases != null) {
@@ -113,16 +142,16 @@ class BuyDataFragment : Fragment(), View.OnClickListener, OnItemClickListener {
         inflater: LayoutInflater, container: ViewGroup?,
         savedInstanceState: Bundle?
     ): View {
-        binding = FragmentBuyDataBinding.inflate(layoutInflater)
-        binding.txtDataSize.text = OpenVPNService.humanReadableByteCount(
-            paidServerUtil.getUserInfo()!!.dataSize!!, false, resources
-        )
-        binding.btnBack.setOnClickListener(this)
-        binding.rcvSkuDetails.layoutManager = LinearLayoutManager(context)
-        skuDetailsAdapter = SkuDetailsAdapter(context)
-        skuDetailsAdapter!!.setOnItemClickListener(this)
-        binding.rcvSkuDetails.adapter = skuDetailsAdapter
-        return binding.root
+        val bytes = paidServerUtil.getUserInfo()?.dataSize ?: 0L
+        dataSizeText = OpenVPNService.humanReadableByteCount(bytes, false, resources)
+        return ComposeView(requireContext()).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                HubTheme(context = HubUiContext.PAID) {
+                    BuyDataScreen()
+                }
+            }
+        }
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
@@ -142,17 +171,15 @@ class BuyDataFragment : Fragment(), View.OnClickListener, OnItemClickListener {
         paidServerActivity = activity as PaidServerActivity
         userViewModel = paidServerActivity!!.userViewModel
         userViewModel?.userInfo?.observe(viewLifecycleOwner) { userInfo ->
-            run {
-                if (isAttached) {
-                    binding.txtDataSize.text = OpenVPNService.humanReadableByteCount(
-                        userInfo!!.dataSize!!,
-                        false,
-                        resources
-                    )
-                }
+            if (isAttached && userInfo != null) {
+                dataSizeText = OpenVPNService.humanReadableByteCount(
+                    userInfo.dataSize ?: 0L,
+                    false,
+                    resources
+                )
             }
         }
-        purchaseViewModel = ViewModelProvider(this)[PurchaseViewModel::class.java]
+        purchaseViewModel = ViewModelProvider(requireActivity())[PurchaseViewModel::class.java]
         purchaseViewModel?.isLoggedIn?.observe(viewLifecycleOwner) { isLoggedIn ->
             if (!isLoggedIn) {
                 // Go to login screen if user login status is changed
@@ -161,24 +188,21 @@ class BuyDataFragment : Fragment(), View.OnClickListener, OnItemClickListener {
                 paidServerActivity!!.finish()
             }
         }
-        purchaseViewModel?.isLoading?.observe(viewLifecycleOwner) { isLoading ->
-            if (!isClickedBuyData) {
-                return@observe
-            }
-            if (!isLoading) {
-                isClickedBuyData = false
-                loadingDialog!!.dismiss()
+        val handlePurchaseCompletion: (Boolean?) -> Unit = { isLoading ->
+            if (purchaseViewModel?.purchaseInProgress == true && !isLoading!!) {
+                purchaseViewModel?.purchaseInProgress = false
+                dismissLoadingDialog()
                 if (userViewModel?.errorCode == null) {
                     // Create purchase complete
                     Log.i(
                         TAG,
-                        "Purchase product %s complete".format(buyingProductDetails?.productId)
+                        "Purchase product %s complete".format(buyingProductDetails?.productId ?: "unknown")
                     )
                     // Force fetch user to update data size
                     userViewModel?.fetchUser(forceFetch = true)
                     Toast.makeText(
                         context,
-                        getString(R.string.purchase_successful, buyingProductDetails?.title),
+                        getString(R.string.purchase_successful, buyingProductDetails?.title ?: getString(R.string.app_name)),
                         Toast.LENGTH_LONG
                     ).show()
                 } else {
@@ -189,10 +213,7 @@ class BuyDataFragment : Fragment(), View.OnClickListener, OnItemClickListener {
                         errorMsg = R.string.duplicate_purchase_create_request
                     }
                     val params = Bundle()
-                    params.putString(
-                        "username",
-                        paidServerUtil.getUserInfo()?.username
-                    )
+                    params.putString("username", paidServerUtil.getUserInfo()?.username)
                     params.putString("packageId", buyingProductDetails?.productId)
                     params.putString("errorCode", userViewModel?.errorCode?.toString())
                     context?.let {
@@ -202,7 +223,7 @@ class BuyDataFragment : Fragment(), View.OnClickListener, OnItemClickListener {
                     Log.e(
                         TAG,
                         "Purchase product %s error with errorCode: %s".format(
-                            buyingProductDetails?.productId,
+                            buyingProductDetails?.productId ?: "unknown",
                             userViewModel?.errorCode
                         )
                     )
@@ -210,12 +231,9 @@ class BuyDataFragment : Fragment(), View.OnClickListener, OnItemClickListener {
                 }
             }
         }
-    }
-
-    override fun onClick(v: View?) {
-        when (v) {
-            binding.btnBack -> findNavController().popBackStack()
-        }
+        purchaseViewModel?.isLoading?.observe(viewLifecycleOwner, handlePurchaseCompletion)
+        // Handle case where purchase finished while fragment was recreated.
+        handlePurchaseCompletion(purchaseViewModel?.isLoading?.value)
     }
 
     private fun initBilling() {
@@ -245,8 +263,6 @@ class BuyDataFragment : Fragment(), View.OnClickListener, OnItemClickListener {
     }
 
     fun querySkuDetails() {
-        val skuList = ArrayList<String>()
-        skuList.addAll(listSkus!!)
         val productList = ArrayList<QueryProductDetailsParams.Product>()
         listSkus?.forEach {
             productList.add(
@@ -257,15 +273,14 @@ class BuyDataFragment : Fragment(), View.OnClickListener, OnItemClickListener {
             )
         }
         val params = QueryProductDetailsParams.newBuilder().setProductList(productList)
-        binding.incLoading.lnLoading.visibility = View.VISIBLE
-        binding.rcvSkuDetails.visibility = View.GONE
+        isSkuLoading = true
         billingClient?.queryProductDetailsAsync(params.build()) { result, queryDetails ->
             val listProductDetails = queryDetails.productDetailsList
-            if (isAttached) {
-                requireActivity().runOnUiThread {
+            val act = activity
+            if (act != null && isAdded) {
+                act.runOnUiThread {
+                    if (!isAdded) return@runOnUiThread
                     if (result.responseCode == BillingClient.BillingResponseCode.OK) {
-                        binding.incLoading.lnLoading.visibility = View.GONE
-                        binding.rcvSkuDetails.visibility = View.VISIBLE
                         Collections.sort(
                             listProductDetails,
                             Comparator { productDetails: ProductDetails, productDetails1: ProductDetails ->
@@ -273,82 +288,57 @@ class BuyDataFragment : Fragment(), View.OnClickListener, OnItemClickListener {
                                     productDetails1.oneTimePurchaseOfferDetails!!.priceAmountMicros
                                 )
                             })
-                        skuDetailsAdapter!!.initialize(listProductDetails)
+                        skuList = listProductDetails.toList()
+                        isSkuLoading = false
                     } else {
-                        Toast.makeText(
-                            context,
-                            getString(R.string.get_sku_list_error),
-                            Toast.LENGTH_LONG
-                        ).show()
-                        FirebaseAnalytics.getInstance(requireContext())
-                            .logEvent("Paid_Server_List_Package_Error", null)
-                        findNavController().popBackStack()
+                        isSkuLoading = false
+                        context?.let {
+                            Toast.makeText(it, getString(R.string.get_sku_list_error), Toast.LENGTH_LONG).show()
+                            FirebaseAnalytics.getInstance(it).logEvent("Paid_Server_List_Package_Error", null)
+                        }
+                        if (isAdded) {
+                            findNavController().popBackStack()
+                        }
                     }
                 }
             }
         }
     }
 
-    override fun onItemClick(o: Any?, position: Int) {
-        if (o != null) {
-            // Only launch the purchase flow when the billing client is actually
-            // connected. Calling launchBillingFlow() while the client is still
-            // connecting / disconnected can make the billing library start
-            // ProxyBillingActivity with a null PendingIntent, which crashes in
-            // ProxyBillingActivity.onCreate() (PendingIntent.getIntentSender()
-            // on null).
-            if (!isBillingReady || billingClient?.isReady != true) {
-                isBillingReady = false
-                Toast.makeText(
-                    requireContext(),
-                    getString(R.string.get_sku_list_error),
-                    Toast.LENGTH_SHORT
-                ).show()
-                isClickedBuyData = false
-                initBilling()
-                return
-            }
-            buyingProductDetails = o as ProductDetails
-            val productDetailsParamsList =
-                listOf(
-                    BillingFlowParams.ProductDetailsParams.newBuilder()
-                        .setProductDetails(buyingProductDetails!!)
-                        .build()
-                )
-            val billingFlowParams =
-                BillingFlowParams.newBuilder()
-                    .setProductDetailsParamsList(productDetailsParamsList)
+    private fun buyProduct(productDetails: ProductDetails) {
+        if (!isBillingReady || billingClient?.isReady != true) {
+            isBillingReady = false
+            Toast.makeText(requireContext(), getString(R.string.get_sku_list_error), Toast.LENGTH_SHORT).show()
+            purchaseViewModel?.purchaseInProgress = false
+            initBilling()
+            return
+        }
+        buyingProductDetails = productDetails
+        val productDetailsParamsList =
+            listOf(
+                BillingFlowParams.ProductDetailsParams.newBuilder()
+                    .setProductDetails(productDetails)
                     .build()
-            isClickedBuyData = true
-            val responseCode = billingClient?.launchBillingFlow(
-                activity as PaidServerActivity,
-                billingFlowParams
-            )?.responseCode
-            if (responseCode != null && responseCode == BillingClient.BillingResponseCode.OK) {
-                Log.i(TAG, "Launch purchase flow success")
-            } else {
-                Log.e(TAG, "Launch purchase flow failed: responseCode=$responseCode")
-            }
+            )
+        val billingFlowParams =
+            BillingFlowParams.newBuilder()
+                .setProductDetailsParamsList(productDetailsParamsList)
+                .build()
+        purchaseViewModel?.purchaseInProgress = true
+        val responseCode = billingClient?.launchBillingFlow(
+            activity as PaidServerActivity,
+            billingFlowParams
+        )?.responseCode
+        if (responseCode != null && responseCode == BillingClient.BillingResponseCode.OK) {
+            Log.i(TAG, "Launch purchase flow success")
         } else {
-            isClickedBuyData = false
-            Toast.makeText(
-                requireContext(),
-                getString(R.string.sku_item_click_error),
-                Toast.LENGTH_SHORT
-            ).show()
-            querySkuDetails()
+            Log.e(TAG, "Launch purchase flow failed: responseCode=$responseCode")
+            purchaseViewModel?.purchaseInProgress = false
         }
     }
 
     private fun handlePurchase(purchase: Purchase) {
-        if (isAttached) {
-            loadingDialog =
-                if (loadingDialog == null) LoadingDialog.newInstance(getString(R.string.processing_text)) else loadingDialog
-            loadingDialog?.show(
-                paidServerActivity!!.supportFragmentManager,
-                LoadingDialog::class.java.name
-            )
-        }
+        showLoadingDialog()
         val consumeParams =
             ConsumeParams.newBuilder()
                 .setPurchaseToken(purchase.purchaseToken)
@@ -366,14 +356,98 @@ class BuyDataFragment : Fragment(), View.OnClickListener, OnItemClickListener {
                 android.os.Handler(android.os.Looper.getMainLooper()).post {
                     if (vm == null || productDetails == null) {
                         Log.w(TAG, "Missing purchase context after consume success")
+                        vm?.purchaseInProgress = false
+                        dismissLoadingDialog()
                         return@post
                     }
                     vm.createPurchase(purchase, productDetails)
                 }
             } else {
                 Log.w(TAG, "Consume purchase failed: ${billingResult.responseCode} ${billingResult.debugMessage}")
+                android.os.Handler(android.os.Looper.getMainLooper()).post {
+                    vm?.purchaseInProgress = false
+                    dismissLoadingDialog()
+                }
             }
         }
     }
 
+    private fun showLoadingDialog() {
+        val fm = paidServerActivity?.supportFragmentManager ?: return
+        val existing = fm.findFragmentByTag(LoadingDialog::class.java.name) as? LoadingDialog
+        if (existing != null && existing.isAdded) {
+            loadingDialog = existing
+            return
+        }
+        val dialog = LoadingDialog.newInstance(getString(R.string.processing_text))
+        loadingDialog = dialog
+        dialog.show(fm, LoadingDialog::class.java.name)
+    }
+
+    private fun dismissLoadingDialog() {
+        try {
+            val fm = paidServerActivity?.supportFragmentManager
+            val tagged = fm?.findFragmentByTag(LoadingDialog::class.java.name) as? LoadingDialog
+            (tagged ?: loadingDialog)?.dismissAllowingStateLoss()
+        } catch (e: Exception) {
+            Log.w(TAG, "Dismiss loading dialog failed", e)
+        } finally {
+            loadingDialog = null
+        }
+    }
+
+    @Composable
+    private fun BuyDataScreen() {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            OutlinedCard(shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(stringResource(R.string.remaining_data_size), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(dataSizeText.ifEmpty { stringResource(R.string.calculating_data_size) }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                }
+            }
+
+            when {
+                isSkuLoading -> {
+                    Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator()
+                    }
+                }
+                else -> {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxWidth().weight(1f),
+                        contentPadding = PaddingValues(vertical = 4.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        itemsIndexed(skuList) { _, productDetails ->
+                            SkuCard(productDetails = productDetails, onBuy = { buyProduct(productDetails) })
+                        }
+                        item { Spacer(Modifier.height(8.dp)) }
+                    }
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun SkuCard(productDetails: ProductDetails, onBuy: () -> Unit) {
+        val offer = productDetails.oneTimePurchaseOfferDetails
+        val qty = productDetails.productId.replace(Regex("[^0-9]"), "").toIntOrNull()?.coerceAtLeast(1) ?: 1
+        val priceToGb = ((offer?.priceAmountMicros ?: 0L) / 1000000 / qty).toInt()
+        OutlinedCard(shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(productDetails.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(productDetails.description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Button(onClick = onBuy, modifier = Modifier.fillMaxWidth()) {
+                    Text(getString(R.string.btn_buy_data, offer?.formattedPrice.orEmpty(), priceToGb.toString(), offer?.priceCurrencyCode.orEmpty()))
+                }
+            }
+        }
+    }
 }
