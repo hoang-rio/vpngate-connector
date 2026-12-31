@@ -112,7 +112,7 @@ class FilterBottomSheetDialog : BottomSheetDialogFragment() {
                                 dismiss()
                             },
                             onApply = { filter ->
-                                if (!filter.isShowTCP && !filter.isShowUDP && !filter.isShowL2TP && !filter.isShowSSTP) {
+                                if (!filter.isShowTCP && !filter.isShowUDP && !filter.isShowSoftEtherTcp && !filter.isShowSoftEtherUdp && !filter.isShowL2TP && !filter.isShowSSTP) {
                                     Toast.makeText(context, resources.getString(R.string.must_check_at_least_1_protocol), Toast.LENGTH_SHORT).show()
                                     return@FilterSheetContent
                                 }
@@ -144,6 +144,8 @@ private fun FilterSheetContent(
 
     var showTcp by remember { mutableStateOf(initial.isShowTCP) }
     var showUdp by remember { mutableStateOf(initial.isShowUDP) }
+    var showSeTcp by remember { mutableStateOf(initial.isShowSoftEtherTcp) }
+    var showSeUdp by remember { mutableStateOf(initial.isShowSoftEtherUdp) }
     var showL2tpChecked by remember { mutableStateOf(initial.isShowL2TP && showL2tp) }
     var showSstp by remember { mutableStateOf(initial.isShowSSTP) }
 
@@ -159,47 +161,62 @@ private fun FilterSheetContent(
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
             .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text(text = stringResource(R.string.filter), style = MaterialTheme.typography.titleMedium)
-        Text(text = stringResource(R.string.filter_server_protocol), style = MaterialTheme.typography.titleSmall)
-        CheckRow(stringResource(R.string.show_tcp_server), showTcp) { showTcp = it }
-        CheckRow(stringResource(R.string.show_udp_server), showUdp) { showUdp = it }
-        if (showL2tp) CheckRow(stringResource(R.string.show_l2tp_server), showL2tpChecked) { showL2tpChecked = it }
-        CheckRow(stringResource(R.string.show_sstp_server), showSstp) { showSstp = it }
+        Text(text = stringResource(R.string.filter), style = MaterialTheme.typography.titleLarge)
 
-        HorizontalDivider()
-        Text(text = stringResource(R.string.ping), style = MaterialTheme.typography.titleSmall)
-        NumberFilterRow(
-            value = ping,
-            onValueChange = { ping = it.filter(Char::isDigit) },
-            operators = operators,
-            selectedOperator = pingOp,
-            operatorEnums = operatorEnums,
-            onOperatorSelected = { pingOp = it }
-        )
+        androidx.compose.material3.OutlinedCard(shape = MaterialTheme.shapes.large) {
+            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(text = stringResource(R.string.filter_server_protocol), style = MaterialTheme.typography.titleSmall)
+                androidx.compose.foundation.layout.FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    FilterProtocolPill(label = "OVPN TCP", selected = showTcp) { showTcp = it }
+                    FilterProtocolPill(label = "OVPN UDP", selected = showUdp) { showUdp = it }
+                    FilterProtocolPill(label = "SE TCP", selected = showSeTcp) { showSeTcp = it }
+                    FilterProtocolPill(label = "SE UDP", selected = showSeUdp) { showSeUdp = it }
+                    FilterProtocolPill(label = "SSTP", selected = showSstp) { showSstp = it }
+                    if (showL2tp) FilterProtocolPill(label = "L2TP", selected = showL2tpChecked) { showL2tpChecked = it }
+                }
+            }
+        }
 
-        Text(text = stringResource(R.string.speed), style = MaterialTheme.typography.titleSmall)
-        NumberFilterRow(
-            value = speed,
-            onValueChange = { speed = it.filter(Char::isDigit) },
-            operators = operators,
-            selectedOperator = speedOp,
-            operatorEnums = operatorEnums,
-            onOperatorSelected = { speedOp = it }
-        )
+        androidx.compose.material3.OutlinedCard(shape = MaterialTheme.shapes.large) {
+            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(text = stringResource(R.string.ping), style = MaterialTheme.typography.titleSmall)
+                NumberFilterRow(
+                    value = ping,
+                    onValueChange = { ping = it.filter(Char::isDigit) },
+                    operators = operators,
+                    selectedOperator = pingOp,
+                    operatorEnums = operatorEnums,
+                    onOperatorSelected = { pingOp = it }
+                )
 
-        Text(text = stringResource(R.string.session), style = MaterialTheme.typography.titleSmall)
-        NumberFilterRow(
-            value = session,
-            onValueChange = { session = it.filter(Char::isDigit) },
-            operators = operators,
-            selectedOperator = sessionOp,
-            operatorEnums = operatorEnums,
-            onOperatorSelected = { sessionOp = it }
-        )
+                Text(text = stringResource(R.string.speed), style = MaterialTheme.typography.titleSmall)
+                NumberFilterRow(
+                    value = speed,
+                    onValueChange = { speed = it.filter(Char::isDigit) },
+                    operators = operators,
+                    selectedOperator = speedOp,
+                    operatorEnums = operatorEnums,
+                    onOperatorSelected = { speedOp = it }
+                )
 
-        Row(modifier = Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(text = stringResource(R.string.session), style = MaterialTheme.typography.titleSmall)
+                NumberFilterRow(
+                    value = session,
+                    onValueChange = { session = it.filter(Char::isDigit) },
+                    operators = operators,
+                    selectedOperator = sessionOp,
+                    operatorEnums = operatorEnums,
+                    onOperatorSelected = { sessionOp = it }
+                )
+            }
+        }
+
+        Row(modifier = Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = onReset, modifier = Modifier.weight(1f)) {
                 Text(stringResource(R.string.reset))
             }
@@ -207,6 +224,8 @@ private fun FilterSheetContent(
                 val filter = VPNGateConnectionList.Filter().apply {
                     isShowTCP = showTcp
                     isShowUDP = showUdp
+                    isShowSoftEtherTcp = showSeTcp
+                    isShowSoftEtherUdp = showSeUdp
                     isShowL2TP = showL2tpChecked
                     isShowSSTP = showSstp
                     this.ping = ping.toIntOrNull()
@@ -225,13 +244,22 @@ private fun FilterSheetContent(
 }
 
 @Composable
-private fun CheckRow(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth().clickable { onCheckedChange(!checked) },
-        verticalAlignment = Alignment.CenterVertically
+private fun FilterProtocolPill(label: String, selected: Boolean, onSelectedChange: (Boolean) -> Unit) {
+    androidx.compose.material3.Surface(
+        onClick = { onSelectedChange(!selected) },
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(999.dp),
+        color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+        )
     ) {
-        Checkbox(checked = checked, onCheckedChange = onCheckedChange)
-        Text(text = label, style = MaterialTheme.typography.bodyLarge)
+        Text(
+            text = label,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            style = MaterialTheme.typography.labelMedium,
+            color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 
@@ -248,7 +276,7 @@ private fun NumberFilterRow(
     var expanded by remember { mutableStateOf(false) }
     val selectedIndex = operatorEnums.indexOf(selectedOperator).coerceAtLeast(0)
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = !expanded }, modifier = Modifier.width(140.dp)) {
+        ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = !expanded }, modifier = Modifier.weight(1f)) {
             OutlinedTextField(
                 value = operators.getOrElse(selectedIndex) { operators.firstOrNull().orEmpty() },
                 onValueChange = {},

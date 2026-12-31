@@ -126,26 +126,35 @@ private fun SortSheetContent(
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
             .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text(text = stringResource(R.string.sort_property), style = MaterialTheme.typography.titleMedium)
-        SortRadioRow(stringResource(R.string.session), property == VPNGateConnectionList.SortProperty.SESSION) { property = VPNGateConnectionList.SortProperty.SESSION }
-        SortRadioRow(stringResource(R.string.country), property == VPNGateConnectionList.SortProperty.COUNTRY) { property = VPNGateConnectionList.SortProperty.COUNTRY }
-        SortRadioRow(stringResource(R.string.speed), property == VPNGateConnectionList.SortProperty.SPEED) { property = VPNGateConnectionList.SortProperty.SPEED }
-        SortRadioRow(stringResource(R.string.ping), property == VPNGateConnectionList.SortProperty.PING) { property = VPNGateConnectionList.SortProperty.PING }
-        SortRadioRow(stringResource(R.string.score), property == VPNGateConnectionList.SortProperty.SCORE) { property = VPNGateConnectionList.SortProperty.SCORE }
-        SortRadioRow(stringResource(R.string.uptime), property == VPNGateConnectionList.SortProperty.UPTIME) { property = VPNGateConnectionList.SortProperty.UPTIME }
+        Text(text = stringResource(R.string.sort), style = MaterialTheme.typography.titleLarge)
 
-        HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-        Text(text = stringResource(R.string.sort_type), style = MaterialTheme.typography.titleMedium)
-        SortRadioRow(stringResource(R.string.sort_asc), sortType == VPNGateConnectionList.ORDER.ASC) { sortType = VPNGateConnectionList.ORDER.ASC }
-        SortRadioRow(stringResource(R.string.sort_desc), sortType == VPNGateConnectionList.ORDER.DESC) { sortType = VPNGateConnectionList.ORDER.DESC }
+        androidx.compose.material3.OutlinedCard(shape = MaterialTheme.shapes.large) {
+            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(text = stringResource(R.string.sort_property), style = MaterialTheme.typography.titleSmall)
+                SortRadioRow(stringResource(R.string.session), property == VPNGateConnectionList.SortProperty.SESSION) { property = VPNGateConnectionList.SortProperty.SESSION }
+                SortRadioRow(stringResource(R.string.country), property == VPNGateConnectionList.SortProperty.COUNTRY) { property = VPNGateConnectionList.SortProperty.COUNTRY }
+                SortRadioRow(stringResource(R.string.speed), property == VPNGateConnectionList.SortProperty.SPEED) { property = VPNGateConnectionList.SortProperty.SPEED }
+                SortRadioRow(stringResource(R.string.ping), property == VPNGateConnectionList.SortProperty.PING) { property = VPNGateConnectionList.SortProperty.PING }
+                SortRadioRow(stringResource(R.string.score), property == VPNGateConnectionList.SortProperty.SCORE) { property = VPNGateConnectionList.SortProperty.SCORE }
+                SortRadioRow(stringResource(R.string.uptime), property == VPNGateConnectionList.SortProperty.UPTIME) { property = VPNGateConnectionList.SortProperty.UPTIME }
+            }
+        }
+
+        androidx.compose.material3.OutlinedCard(shape = MaterialTheme.shapes.large) {
+            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(text = stringResource(R.string.sort_type), style = MaterialTheme.typography.titleSmall)
+                SortRadioRow(stringResource(R.string.sort_asc), sortType == VPNGateConnectionList.ORDER.ASC) { sortType = VPNGateConnectionList.ORDER.ASC }
+                SortRadioRow(stringResource(R.string.sort_desc), sortType == VPNGateConnectionList.ORDER.DESC) { sortType = VPNGateConnectionList.ORDER.DESC }
+            }
+        }
 
         Button(
             onClick = { onApply(property, sortType) },
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 12.dp)
+                .padding(top = 4.dp)
         ) {
             Text(stringResource(R.string.apply))
         }

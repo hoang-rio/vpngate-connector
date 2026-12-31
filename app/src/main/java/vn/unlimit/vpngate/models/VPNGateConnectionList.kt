@@ -168,19 +168,17 @@ class VPNGateConnectionList : Parcelable {
                 "numVpnSession ${getOperator(filter!!.sessionCountFilterOperator)} ${filter!!.sessionCount}"
             )
         }
-        if (filter?.isShowTCP == true) {
-            whereQuery = appendQuery(
-                whereQuery, "tcpPort > 0"
-            )
-        }
-        if (filter?.isShowUDP == true) {
-            whereQuery = appendQuery(whereQuery, "udpPort > 0")
-        }
+        val protocolConditions = mutableListOf<String>()
+        if (filter?.isShowTCP == true) protocolConditions.add("tcpPort > 0")
+        if (filter?.isShowUDP == true) protocolConditions.add("udpPort > 0")
+        if (filter?.isShowSoftEtherTcp == true) protocolConditions.add("seTcpPort > 0")
+        if (filter?.isShowSoftEtherUdp == true) protocolConditions.add("seUdpPort > 0")
         if (filter?.isShowL2TP == true && Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-            whereQuery = appendQuery(whereQuery, "isL2TPSupport = 1")
+            protocolConditions.add("isL2TPSupport = 1")
         }
-        if (filter?.isShowSSTP == true) {
-            whereQuery = appendQuery(whereQuery, "isSSTPSupport = 1")
+        if (filter?.isShowSSTP == true) protocolConditions.add("isSSTPSupport = 1")
+        if (protocolConditions.isNotEmpty()) {
+            whereQuery = appendQuery(whereQuery, "(${protocolConditions.joinToString(" OR ")})")
         }
         return whereQuery
     }
@@ -250,6 +248,8 @@ class VPNGateConnectionList : Parcelable {
         var isShowUDP: Boolean = true
         var isShowL2TP: Boolean = true
         var isShowSSTP: Boolean = true
+        var isShowSoftEtherTcp: Boolean = true
+        var isShowSoftEtherUdp: Boolean = true
         var ping: Int? = null
         var pingFilterOperator: NumberFilterOperator = NumberFilterOperator.LESS_OR_EQUAL
         var speed: Int? = null
