@@ -12,6 +12,7 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
@@ -59,6 +60,7 @@ class PaidServerActivity : AppCompatActivity() {
     private lateinit var binding: ActivityPaidServerBinding
     private var lastSystemBarInsets: Insets = Insets.NONE
     private var selectedPaidTabId by mutableIntStateOf(R.id.navigation_home)
+    private var currentPaidDestinationId by mutableIntStateOf(R.id.navigation_home)
     private lateinit var navController: NavController
 
     companion object {
@@ -109,10 +111,16 @@ class PaidServerActivity : AppCompatActivity() {
             supportFragmentManager.findFragmentById(R.id.nav_host_fragment) as NavHostFragment
         navController = navHostFragment.navController
         navController.addOnDestinationChangedListener { _, destination, _ ->
+            currentPaidDestinationId = destination.id
             selectedPaidTabId = when (destination.id) {
                 R.id.navigation_server_list -> R.id.navigation_server_list
-                R.id.navigation_personal -> R.id.navigation_personal
-                R.id.navigation_home -> R.id.navigation_home
+                R.id.navigation_personal,
+                R.id.navigation_profile,
+                R.id.navigation_change_pass,
+                R.id.navigation_notification_setting -> R.id.navigation_personal
+                R.id.navigation_home,
+                R.id.navigation_buy_data,
+                R.id.navigation_purchase_history -> R.id.navigation_home
                 else -> selectedPaidTabId
             }
             binding.root.post { updateLegacyHeadersForDestination(destination.id) }
@@ -131,24 +139,46 @@ class PaidServerActivity : AppCompatActivity() {
     private fun setupComposeShell() {
         binding.composeTopBar.setContent {
             HubTheme(context = HubUiContext.PAID) {
-                val titleRes = when (selectedPaidTabId) {
+                val composeManagedSubPages = setOf(
+                    R.id.navigation_profile,
+                    R.id.navigation_change_pass,
+                    R.id.navigation_notification_setting,
+                    R.id.navigation_purchase_history
+                )
+                val isSubPage = currentPaidDestinationId !in setOf(R.id.navigation_home, R.id.navigation_server_list, R.id.navigation_personal)
+                val isComposeManagedSubPage = currentPaidDestinationId in composeManagedSubPages
+                val titleRes = when (currentPaidDestinationId) {
                     R.id.navigation_server_list -> R.string.title_servers
                     R.id.navigation_personal -> R.string.title_personal
+                    R.id.navigation_profile -> R.string.personal_profile
+                    R.id.navigation_change_pass -> R.string.personal_change_password
+                    R.id.navigation_notification_setting -> R.string.personal_notification_setting
+                    R.id.navigation_purchase_history -> R.string.title_purchase_history
+                    R.id.navigation_buy_data -> if (isComposeManagedSubPage) R.string.title_buy_data else R.string.title_home
                     else -> R.string.title_home
                 }
                 HubTopAppBar(
                     title = stringResource(titleRes),
                     context = HubUiContext.PAID,
+                    navigationIcon = {
+                        if (isComposeManagedSubPage) {
+                            androidx.compose.material3.IconButton(onClick = { navController.popBackStack() }) {
+                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null)
+                            }
+                        }
+                    },
                     actions = {
                         if (selectedPaidTabId == R.id.navigation_home) {
                             androidx.compose.material3.IconButton(onClick = { userViewModel?.logout(this@PaidServerActivity) }) {
                                 Icon(Icons.Filled.ExitToApp, contentDescription = null)
                             }
                         }
-                        ContextSwitchPill(
-                            label = stringResource(R.string.title_free_server),
-                            onClick = { switchToFreeServer() }
-                        )
+                        if (!isSubPage) {
+                            ContextSwitchPill(
+                                label = stringResource(R.string.title_free_server),
+                                onClick = { switchToFreeServer() }
+                            )
+                        }
                     }
                 )
             }

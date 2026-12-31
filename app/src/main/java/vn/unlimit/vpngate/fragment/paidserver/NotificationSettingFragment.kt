@@ -4,63 +4,110 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.CompoundButton
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.ViewModelProvider
 import androidx.navigation.fragment.findNavController
-import vn.unlimit.vpngate.activities.paid.PaidServerActivity
-import vn.unlimit.vpngate.databinding.FragmentNotificationSettingBinding
+import vn.unlimit.vpngate.R
 import vn.unlimit.vpngate.dialog.LoadingDialog
+import vn.unlimit.vpngate.ui.theme.HubTheme
+import vn.unlimit.vpngate.ui.theme.HubUiContext
 import vn.unlimit.vpngate.viewmodels.DeviceViewModel
 
-class NotificationSettingFragment : Fragment(), CompoundButton.OnCheckedChangeListener,
-    View.OnClickListener {
-    private lateinit var binding: FragmentNotificationSettingBinding
+class NotificationSettingFragment : Fragment() {
     private var deviceViewModel: DeviceViewModel? = null
     private val loadingDialog = LoadingDialog.newInstance()
+    private var notifyEnabled by mutableStateOf(false)
+    private var notifyBusy by mutableStateOf(false)
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?,
         savedInstanceState: Bundle?
     ): View {
-        binding = FragmentNotificationSettingBinding.inflate(layoutInflater)
-        return binding.root
+        return ComposeView(requireContext()).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setContent {
+                HubTheme(context = HubUiContext.PAID) {
+                    NotificationSettingScreen()
+                }
+            }
+        }
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         bindViewModel()
-        binding.swNotifySetting.setOnCheckedChangeListener(this)
-        binding.btnBack.setOnClickListener(this)
     }
 
     private fun bindViewModel() {
-        val paidServiceActivity = activity as PaidServerActivity
         deviceViewModel = ViewModelProvider(requireActivity())[DeviceViewModel::class.java]
-        binding.swNotifySetting.isChecked =
-            deviceViewModel!!.deviceInfo.value?.notificationSetting?.data == true
+        notifyEnabled = deviceViewModel!!.deviceInfo.value?.notificationSetting?.data == true
         deviceViewModel!!.deviceInfo.observe(viewLifecycleOwner) {
-            binding.swNotifySetting.isChecked = it.notificationSetting?.data == true
+            notifyEnabled = it.notificationSetting?.data == true
         }
         deviceViewModel!!.isLoading.observe(viewLifecycleOwner) {
-            binding.swNotifySetting.isEnabled = !it
+            notifyBusy = it
             if (it) {
-                loadingDialog.show(
-                    paidServiceActivity.supportFragmentManager,
-                    LoadingDialog::class.java.name
-                )
-            } else {
+                loadingDialog.show(parentFragmentManager, LoadingDialog::class.java.name)
+            } else if (loadingDialog.isVisible) {
                 loadingDialog.dismiss()
             }
         }
         deviceViewModel!!.getNotificationSetting()
     }
 
-    override fun onCheckedChanged(buttonView: CompoundButton, isChecked: Boolean) {
-        deviceViewModel!!.setNotificationSetting(isChecked)
-    }
-
-    override fun onClick(v: View?) {
-        findNavController().popBackStack()
+    @Composable
+    private fun NotificationSettingScreen() {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+                OutlinedCard(shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(stringResource(R.string.personal_notification_setting), style = MaterialTheme.typography.titleMedium)
+                            Text(stringResource(R.string.notification_setting_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Switch(
+                            checked = notifyEnabled,
+                            enabled = !notifyBusy,
+                            onCheckedChange = { checked ->
+                                notifyEnabled = checked
+                                deviceViewModel?.setNotificationSetting(checked)
+                            }
+                        )
+                    }
+                }
+            }
     }
 }
