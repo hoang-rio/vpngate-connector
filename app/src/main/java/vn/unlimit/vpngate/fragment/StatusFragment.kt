@@ -1272,7 +1272,8 @@ private fun StatusScreenContent(
     onClearStatisticsClick: () -> Unit,
     onCheckIpClick: () -> Unit,
 ) {
-    val accent = if (isActivated) Color(0xFF1B8F4A) else MaterialTheme.colorScheme.primary
+    val connectedGreen = if (vn.unlimit.vpngate.ui.theme.hubTokens().isDark) vn.unlimit.vpngate.ui.theme.StatusConnectedDark else vn.unlimit.vpngate.ui.theme.StatusConnected
+    val accent = if (isActivated) connectedGreen else MaterialTheme.colorScheme.primary
     val actionLabel = if (isActivated) stringResource(R.string.disconnect) else stringResource(R.string.connect_to_this_server)
 
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -1326,10 +1327,9 @@ private fun StatusScreenContent(
                 }
             }
 
-            Card(
+            androidx.compose.material3.OutlinedCard(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+                shape = RoundedCornerShape(20.dp)
             ) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
@@ -1344,10 +1344,9 @@ private fun StatusScreenContent(
                 }
             }
 
-            Card(
+            androidx.compose.material3.OutlinedCard(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+                shape = RoundedCornerShape(20.dp)
             ) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -1378,10 +1377,9 @@ private fun StatusScreenContent(
 
 @Composable
 private fun StatTile(label: String, value: String, modifier: Modifier = Modifier) {
-    Card(
+    androidx.compose.material3.OutlinedCard(
         modifier = modifier,
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        shape = RoundedCornerShape(16.dp)
     ) {
         Column(Modifier.padding(12.dp)) {
             Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

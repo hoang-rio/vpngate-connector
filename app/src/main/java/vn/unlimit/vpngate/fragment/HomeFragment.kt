@@ -473,17 +473,11 @@ private fun ServerRow(
     val dataUtil = (context.applicationContext as App).dataUtil
     val includeUdp = dataUtil?.getBooleanSetting(DataUtil.INCLUDE_UDP_SERVER, true) ?: true
 
-    val isAmoledDark = MaterialTheme.colorScheme.background == MaterialTheme.colorScheme.surface
-    Card(
+    androidx.compose.material3.OutlinedCard(
         modifier = Modifier
             .fillMaxWidth()
             .combinedClickable(onClick = onClick, onLongClick = onLongClick),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = if (isAmoledDark) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f) else MaterialTheme.colorScheme.surface
-        ),
-        border = if (isAmoledDark) androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)) else null,
-        elevation = CardDefaults.cardElevation(defaultElevation = if (isAmoledDark) 0.dp else 1.dp)
+        shape = RoundedCornerShape(20.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(12.dp),
@@ -533,7 +527,7 @@ private fun ServerRow(
                 )
                 Spacer(Modifier.height(6.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    SmallStat(stringResource(R.string.speed), item.calculateSpeed)
+                    SmallStat(stringResource(R.string.speed), item.calculateSpeed.let { if (it.isBlank() || it == "-") it else "$it Mb/s" })
                     SmallStat(stringResource(R.string.session), item.numVpnSessionAsString)
                     SmallStat(stringResource(R.string.uptime), item.getCalculateUpTime(context))
                 }

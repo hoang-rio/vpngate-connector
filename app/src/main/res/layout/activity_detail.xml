@@ -7,7 +7,13 @@
     tools:openDrawer="end">
     <RelativeLayout
         android:layout_width="match_parent"
-        android:layout_height="match_parent">
+        android:layout_height="match_parent"
+        android:background="@color/colorSplashBackground">
+
+        <androidx.compose.ui.platform.ComposeView
+            android:id="@+id/compose_detail_header"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
 
         <RelativeLayout
             android:id="@+id/nav_detail"
@@ -16,7 +22,8 @@
             android:layout_gravity="center_vertical"
             android:background="@color/colorPrimaryDark"
             android:orientation="horizontal"
-            android:padding="@dimen/custom_header_padding">
+            android:padding="@dimen/custom_header_padding"
+            android:visibility="gone">
 
             <ImageView
                 android:id="@+id/btn_back"
@@ -60,11 +67,19 @@
 
         </RelativeLayout>
 
+        <androidx.compose.ui.platform.ComposeView
+            android:id="@+id/compose_detail_body"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:layout_above="@id/ad_container_fixed"
+            android:layout_below="@id/compose_detail_header" />
+
         <vn.unlimit.vpngate.customview.SafeNestedScrollView
             android:id="@+id/scrollView"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_below="@id/nav_detail">
+            android:layout_below="@id/compose_detail_header"
+            android:visibility="gone">
 
             <LinearLayout
                 android:id="@+id/ln_content_detail"
