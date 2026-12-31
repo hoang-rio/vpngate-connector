@@ -400,26 +400,32 @@ class MainActivity : AppCompatActivity(), View.OnClickListener {
         binding.composeBottomNav.setContent {
             HubTheme(context = HubUiContext.FREE) {
                 if (!privacyGate) {
-                    NavigationBar {
-                        NavigationBarItem(
-                            selected = selectedFreeTab == FreeTab.SERVER_LIST,
-                            onClick = { onFreeTabSelected(FreeTab.SERVER_LIST) },
-                            icon = { Icon(Icons.Filled.Home, contentDescription = null) },
-                            label = { Text(stringResource(R.string.home)) }
-                        )
-                        NavigationBarItem(
-                            selected = selectedFreeTab == FreeTab.STATUS,
-                            onClick = { onFreeTabSelected(FreeTab.STATUS) },
-                            icon = { Icon(Icons.Filled.Info, contentDescription = null) },
-                            label = { Text(stringResource(R.string.status)) },
-                            enabled = statusTabVisible
-                        )
-                        NavigationBarItem(
-                            selected = selectedFreeTab == FreeTab.SETTINGS,
-                            onClick = { onFreeTabSelected(FreeTab.SETTINGS) },
-                            icon = { Icon(Icons.Filled.Settings, contentDescription = null) },
-                            label = { Text(stringResource(R.string.setting)) }
-                        )
+                    androidx.compose.foundation.layout.Column {
+                        androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        NavigationBar(
+                            containerColor = MaterialTheme.colorScheme.background,
+                            tonalElevation = 0.dp
+                        ) {
+                            NavigationBarItem(
+                                selected = selectedFreeTab == FreeTab.SERVER_LIST,
+                                onClick = { onFreeTabSelected(FreeTab.SERVER_LIST) },
+                                icon = { Icon(Icons.Filled.Home, contentDescription = null) },
+                                label = { Text(stringResource(R.string.home)) }
+                            )
+                            NavigationBarItem(
+                                selected = selectedFreeTab == FreeTab.STATUS,
+                                onClick = { onFreeTabSelected(FreeTab.STATUS) },
+                                icon = { Icon(Icons.Filled.Info, contentDescription = null) },
+                                label = { Text(stringResource(R.string.status)) },
+                                enabled = statusTabVisible
+                            )
+                            NavigationBarItem(
+                                selected = selectedFreeTab == FreeTab.SETTINGS,
+                                onClick = { onFreeTabSelected(FreeTab.SETTINGS) },
+                                icon = { Icon(Icons.Filled.Settings, contentDescription = null) },
+                                label = { Text(stringResource(R.string.setting)) }
+                            )
+                        }
                     }
                 }
             }

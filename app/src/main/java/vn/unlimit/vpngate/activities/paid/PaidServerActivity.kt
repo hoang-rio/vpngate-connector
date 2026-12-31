@@ -17,9 +17,11 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.ExitToApp
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Text
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
@@ -153,25 +155,31 @@ class PaidServerActivity : AppCompatActivity() {
         }
         binding.composeBottomNav.setContent {
             HubTheme(context = HubUiContext.PAID) {
-                NavigationBar {
-                    NavigationBarItem(
-                        selected = selectedPaidTabId == R.id.navigation_home,
-                        onClick = { navigateToTab(R.id.navigation_home) },
-                        icon = { Icon(Icons.Filled.Home, contentDescription = null) },
-                        label = { Text(stringResource(R.string.title_home)) }
-                    )
-                    NavigationBarItem(
-                        selected = selectedPaidTabId == R.id.navigation_server_list,
-                        onClick = { navigateToTab(R.id.navigation_server_list) },
-                        icon = { Icon(Icons.AutoMirrored.Filled.List, contentDescription = null) },
-                        label = { Text(stringResource(R.string.title_servers)) }
-                    )
-                    NavigationBarItem(
-                        selected = selectedPaidTabId == R.id.navigation_personal,
-                        onClick = { navigateToTab(R.id.navigation_personal) },
-                        icon = { Icon(Icons.Filled.Person, contentDescription = null) },
-                        label = { Text(stringResource(R.string.title_personal)) }
-                    )
+                androidx.compose.foundation.layout.Column {
+                    androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    NavigationBar(
+                        containerColor = MaterialTheme.colorScheme.background,
+                        tonalElevation = 0.dp
+                    ) {
+                        NavigationBarItem(
+                            selected = selectedPaidTabId == R.id.navigation_home,
+                            onClick = { navigateToTab(R.id.navigation_home) },
+                            icon = { Icon(Icons.Filled.Home, contentDescription = null) },
+                            label = { Text(stringResource(R.string.title_home)) }
+                        )
+                        NavigationBarItem(
+                            selected = selectedPaidTabId == R.id.navigation_server_list,
+                            onClick = { navigateToTab(R.id.navigation_server_list) },
+                            icon = { Icon(Icons.AutoMirrored.Filled.List, contentDescription = null) },
+                            label = { Text(stringResource(R.string.title_servers)) }
+                        )
+                        NavigationBarItem(
+                            selected = selectedPaidTabId == R.id.navigation_personal,
+                            onClick = { navigateToTab(R.id.navigation_personal) },
+                            icon = { Icon(Icons.Filled.Person, contentDescription = null) },
+                            label = { Text(stringResource(R.string.title_personal)) }
+                        )
+                    }
                 }
             }
         }

@@ -4,6 +4,7 @@
     android:id="@+id/activity_main_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:background="@color/colorSplashBackground"
     android:orientation="vertical"
     tools:context=".activities.MainActivity">
 
@@ -54,6 +55,7 @@
         android:id="@+id/ad_container_home"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:background="@color/colorSplashBackground"
         android:gravity="center_horizontal" />
 
     <androidx.compose.ui.platform.ComposeView

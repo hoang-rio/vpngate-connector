@@ -112,7 +112,8 @@ class HomeFragment : Fragment() {
     private var uiEmptyTextRes by mutableStateOf(R.string.no_server_available)
     private var uiEmptyTextArg by mutableStateOf<String?>(null)
     private var uiRefreshing by mutableStateOf(false)
-    private var uiLoading by mutableStateOf(false)
+    private var uiLoading by mutableStateOf(true)
+    private var uiFirstLoadDone by mutableStateOf(false)
 
     override fun onResume() {
         super.onResume()
@@ -207,7 +208,7 @@ class HomeFragment : Fragment() {
                     HomeScreenContent(
                         items = uiList,
                         refreshing = uiRefreshing,
-                        showLoading = uiLoading && uiList.isEmpty(),
+                        showLoading = (uiLoading || !uiFirstLoadDone) && uiList.isEmpty(),
                         emptyText = uiEmptyTextArg ?: stringResource(uiEmptyTextRes),
                         showNativeAd = showNativeAd,
                         adUnitId = adUnitId,
@@ -275,6 +276,7 @@ class HomeFragment : Fragment() {
         uiEmptyTextRes = emptyTextRes
         uiEmptyTextArg = null
         uiList = toUiList(list)
+        uiFirstLoadDone = true
     }
 
     fun advanceFilter(filter: VPNGateConnectionList.Filter?) {
@@ -295,6 +297,7 @@ class HomeFragment : Fragment() {
                     uiEmptyTextRes = R.string.empty_search_result
                     uiEmptyTextArg = getString(R.string.empty_search_result, keyword)
                     uiList = emptyList()
+                    uiFirstLoadDone = true
                 } else {
                     displayList(filterResult)
                 }
@@ -380,6 +383,7 @@ class HomeFragment : Fragment() {
         try {
             uiRefreshing = false
             uiLoading = false
+            uiFirstLoadDone = true
             val mainActivity = activity as MainActivity?
             mainActivity?.onError(error)
         } catch (e: Exception) {
