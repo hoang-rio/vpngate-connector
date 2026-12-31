@@ -148,6 +148,8 @@ class DetailActivity : AppCompatActivity(), View.OnClickListener, VpnStatus.Stat
     private var detailLogType by mutableStateOf("")
     private var detailTcpPort by mutableStateOf("")
     private var detailUdpPort by mutableStateOf("")
+    private var detailSeTcpPort by mutableStateOf(0)
+    private var detailSeUdpPort by mutableStateOf(0)
     private var detailSstpSupport by mutableStateOf(false)
     private var detailL2tpSupport by mutableStateOf(false)
     private var detailStatusText by mutableStateOf("")
@@ -157,6 +159,7 @@ class DetailActivity : AppCompatActivity(), View.OnClickListener, VpnStatus.Stat
     private var detailConnectEnabled by mutableStateOf(true)
     private var detailConnectLabel by mutableStateOf("")
     private var detailIsConnected by mutableStateOf(false)
+    private var detailIsConnecting by mutableStateOf(false)
     private var detailExcludeAppsText by mutableStateOf("")
     private var detailShowSoftEther by mutableStateOf(false)
     private lateinit var vpnProfile: VpnProfile
@@ -312,6 +315,7 @@ class DetailActivity : AppCompatActivity(), View.OnClickListener, VpnStatus.Stat
                 }
                 else -> Log.w(TAG, "Unknown SoftEther state: $state")
             }
+            syncDetailComposeState()
         }
     }
 
@@ -392,6 +396,7 @@ class DetailActivity : AppCompatActivity(), View.OnClickListener, VpnStatus.Stat
                             resources, R.drawable.selector_primary_button, null
                         )
                         binding.btnConnect.setText(R.string.connect_to_this_server)
+                        syncDetailComposeState()
                     }
                 }
                 if (OscPrefKey.HOME_CONNECTED_IP.toString() == key) {
@@ -414,6 +419,7 @@ class DetailActivity : AppCompatActivity(), View.OnClickListener, VpnStatus.Stat
                         }
                         val intent = Intent(BaseProvider.ACTION.ACTION_CONNECT_VPN)
                         sendBroadcast(intent)
+                        syncDetailComposeState()
                     }
                 }
             }
@@ -429,6 +435,7 @@ class DetailActivity : AppCompatActivity(), View.OnClickListener, VpnStatus.Stat
             )
             binding.btnConnect.setText(R.string.disconnect)
         }
+        syncDetailComposeState()
     }
 
     @SuppressLint("SetTextI18n")
@@ -496,6 +503,7 @@ class DetailActivity : AppCompatActivity(), View.OnClickListener, VpnStatus.Stat
         }
         setupComposeHeader()
         setupComposeBody()
+        setupConnectBar()
         ViewCompat.requestApplyInsets(binding.root)
         excludeAppsManager.setCallback(object : vn.unlimit.vpngate.utils.ExcludeAppsManager.ExcludeAppsCallback {
             override fun updateButtonText(count: Int) {
@@ -702,7 +710,11 @@ class DetailActivity : AppCompatActivity(), View.OnClickListener, VpnStatus.Stat
                         binding.btnConnect.background = ResourcesCompat.getDrawable(
                             resources, R.drawable.selector_primary_button, null
                         )
-                        binding.txtStatus.setText(R.string.disconnected)
+                        if (isCurrent) {
+                            binding.txtStatus.setText(R.string.disconnected)
+                        } else {
+                            binding.txtStatus.text = ""
+                        }
                         binding.txtNetStats.visibility = View.GONE
                     }
 
@@ -801,6 +813,8 @@ class DetailActivity : AppCompatActivity(), View.OnClickListener, VpnStatus.Stat
                     binding.lnSstp.visibility = View.GONE
                 }
                 detailSstpSupport = mVpnGateConnection!!.isSSTPSupport()
+                detailSeTcpPort = mVpnGateConnection!!.seTcpPort
+                detailSeUdpPort = mVpnGateConnection!!.seUdpPort
 
                 if (isCurrent && (checkStatus() || isSSTPConnected || isSoftEtherConnected)) {
                     binding.btnConnect.text = resources.getString(R.string.disconnect)
@@ -1000,6 +1014,7 @@ class DetailActivity : AppCompatActivity(), View.OnClickListener, VpnStatus.Stat
         detailCheckIpVisible = binding.txtCheckIp.visibility == View.VISIBLE
         detailConnectEnabled = binding.btnConnect.isEnabled
         detailIsConnected = isCurrent && (checkStatus() || isSSTPConnected || isSoftEtherConnected)
+        detailIsConnecting = isConnecting || isSoftEtherConnecting
         val connectText = binding.btnConnect.text?.toString().orEmpty()
         detailConnectLabel = connectText
         val excludeCount = try { excludeAppsManager.getExcludedAppsCount() } catch (_: Exception) { -1 }
@@ -1013,10 +1028,9 @@ class DetailActivity : AppCompatActivity(), View.OnClickListener, VpnStatus.Stat
                 androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
                     androidx.compose.foundation.layout.Column(
                         Modifier
-                            .weight(1f)
-                            .verticalScroll(rememberScrollState())
+                            .fillMaxWidth()
                             .padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         androidx.compose.material3.OutlinedCard(
                             shape = RoundedCornerShape(20.dp)
@@ -1047,60 +1061,74 @@ class DetailActivity : AppCompatActivity(), View.OnClickListener, VpnStatus.Stat
                             }
                         }
 
-                        Text(stringResource(R.string.status), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                        androidx.compose.material3.OutlinedCard(
-                            shape = RoundedCornerShape(20.dp)
-                        ) {
-                            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(
-                                    detailStatusText.ifEmpty { stringResource(R.string.connect_to_this_server) },
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    fontWeight = FontWeight.Medium,
-                                    color = if (detailIsConnected) {
-                                        if (vn.unlimit.vpngate.ui.theme.hubTokens().isDark) vn.unlimit.vpngate.ui.theme.StatusConnectedDark else vn.unlimit.vpngate.ui.theme.StatusConnected
-                                    } else MaterialTheme.colorScheme.onSurface
-                                )
-                                if (detailNetStatsVisible && detailNetStats.isNotEmpty()) {
-                                    Text(detailNetStats, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                                if (detailCheckIpVisible) {
-                                    androidx.compose.material3.TextButton(onClick = { binding.txtCheckIp.performClick() }) {
-                                        Text(stringResource(R.string.check_ip))
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(stringResource(R.string.status), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            androidx.compose.material3.OutlinedCard(
+                                shape = RoundedCornerShape(20.dp)
+                            ) {
+                                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        detailStatusText.ifEmpty { stringResource(R.string.connect_to_this_server) },
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        fontWeight = FontWeight.Medium,
+                                        color = if (detailIsConnected) {
+                                            if (vn.unlimit.vpngate.ui.theme.hubTokens().isDark) vn.unlimit.vpngate.ui.theme.StatusConnectedDark else vn.unlimit.vpngate.ui.theme.StatusConnected
+                                        } else MaterialTheme.colorScheme.onSurface
+                                    )
+                                    if (detailNetStatsVisible && detailNetStats.isNotEmpty()) {
+                                        Text(detailNetStats, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    if (detailCheckIpVisible) {
+                                        androidx.compose.material3.TextButton(onClick = { binding.txtCheckIp.performClick() }) {
+                                            Text(stringResource(R.string.check_ip))
+                                        }
                                     }
                                 }
                             }
                         }
 
-                        Text("Stats", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                DetailStatTile(stringResource(R.string.ping), detailPing.ifEmpty { "-" }, Modifier.weight(1f))
-                                DetailStatTile(stringResource(R.string.speed), detailSpeed.ifEmpty { "-" }, Modifier.weight(1f))
-                            }
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                DetailStatTile(stringResource(R.string.score), detailScore.ifEmpty { "-" }, Modifier.weight(1f))
-                                DetailStatTile(stringResource(R.string.uptime), detailUptime.ifEmpty { "-" }, Modifier.weight(1f))
-                            }
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                DetailStatTile(stringResource(R.string.session), detailSession.ifEmpty { "-" }, Modifier.weight(1f))
-                                DetailStatTile(stringResource(R.string.owner), detailOwner.ifEmpty { "-" }, Modifier.weight(1f))
-                            }
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                DetailStatTile(stringResource(R.string.total_user), detailTotalUser.ifEmpty { "-" }, Modifier.weight(1f))
-                                DetailStatTile(stringResource(R.string.total_traffic), detailTotalTraffic.ifEmpty { "-" }, Modifier.weight(1f))
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("Stats", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    DetailStatTile(stringResource(R.string.ping), detailPing.ifEmpty { "-" }, Modifier.weight(1f))
+                                    DetailStatTile(stringResource(R.string.speed), detailSpeed.ifEmpty { "-" }, Modifier.weight(1f))
+                                }
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    DetailStatTile(stringResource(R.string.score), detailScore.ifEmpty { "-" }, Modifier.weight(1f))
+                                    DetailStatTile(stringResource(R.string.uptime), detailUptime.ifEmpty { "-" }, Modifier.weight(1f))
+                                }
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    DetailStatTile(stringResource(R.string.session), detailSession.ifEmpty { "-" }, Modifier.weight(1f))
+                                    DetailStatTile(stringResource(R.string.owner), detailOwner.ifEmpty { "-" }, Modifier.weight(1f))
+                                }
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    DetailStatTile(stringResource(R.string.total_user), detailTotalUser.ifEmpty { "-" }, Modifier.weight(1f))
+                                    DetailStatTile(stringResource(R.string.total_traffic), detailTotalTraffic.ifEmpty { "-" }, Modifier.weight(1f))
+                                }
                             }
                         }
 
                         androidx.compose.material3.OutlinedCard(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
-                            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text("Protocol", fontWeight = FontWeight.SemiBold)
-                                val proto = listOfNotNull(
-                                    detailTcpPort.takeIf { it.isNotEmpty() }?.let { "OVPN TCP:$it" },
-                                    detailUdpPort.takeIf { it.isNotEmpty() }?.let { "OVPN UDP:$it" },
-                                    if (detailSstpSupport) "SSTP" else null,
-                                    if (detailL2tpSupport) "L2TP" else null
-                                ).joinToString(" • ").ifEmpty { "-" }
-                                Text(proto, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                val includeUdp = dataUtil.getBooleanSetting(DataUtil.INCLUDE_UDP_SERVER, true)
+                                val protocols = vn.unlimit.vpngate.ui.components.buildVpnProtocolLabels(
+                                    tcpPort = detailTcpPort.toIntOrNull() ?: 0,
+                                    udpPort = detailUdpPort.toIntOrNull() ?: 0,
+                                    seTcpPort = detailSeTcpPort,
+                                    seUdpPort = detailSeUdpPort,
+                                    sstpSupported = detailSstpSupport,
+                                    l2tpSupported = detailL2tpSupport,
+                                    includeUdp = includeUdp,
+                                )
+                                androidx.compose.foundation.layout.FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    protocols.forEach { label -> vn.unlimit.vpngate.ui.components.HubProtocolPill(label) }
+                                    if (protocols.isEmpty()) Text("-", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
                                 Text("Log: ${detailLogType.ifEmpty { "-" }}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
@@ -1111,23 +1139,7 @@ class DetailActivity : AppCompatActivity(), View.OnClickListener, VpnStatus.Stat
                         ) {
                             Text(detailExcludeAppsText.ifEmpty { stringResource(R.string.exclude_apps_text, 0) })
                         }
-                        Spacer(Modifier.height(80.dp))
-                    }
-
-                    androidx.compose.material3.Surface(shadowElevation = 8.dp, color = MaterialTheme.colorScheme.surface) {
-                        Box(Modifier.fillMaxWidth().padding(16.dp)) {
-                            androidx.compose.material3.Button(
-                                onClick = { binding.btnConnect.performClick() },
-                                enabled = detailConnectEnabled,
-                                modifier = Modifier.fillMaxWidth().height(52.dp),
-                                colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                                    containerColor = if (detailIsConnected) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-                                    contentColor = if (detailIsConnected) MaterialTheme.colorScheme.onError else MaterialTheme.colorScheme.onPrimary
-                                )
-                            ) {
-                                Text(detailConnectLabel.ifEmpty { stringResource(R.string.connect_to_this_server) })
-                            }
-                        }
+                        Spacer(Modifier.height(16.dp))
                     }
                 }
             }
@@ -1154,6 +1166,40 @@ class DetailActivity : AppCompatActivity(), View.OnClickListener, VpnStatus.Stat
             clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("ip", detailIp))
             Toast.makeText(this, getString(R.string.copied) + " " + detailIp, Toast.LENGTH_SHORT).show()
         } catch (_: Exception) {}
+    }
+
+    private fun setupConnectBar() {
+        binding.composeConnectBar.setContent {
+            vn.unlimit.vpngate.ui.theme.HubTheme {
+                if (!App.isImportToOpenVPN) {
+                    androidx.compose.material3.Surface(shadowElevation = 8.dp, color = MaterialTheme.colorScheme.surface) {
+                        Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+                            val btnContainer = when {
+                                detailIsConnected -> MaterialTheme.colorScheme.error
+                                detailIsConnecting -> Color(0xFFFD754C)
+                                else -> MaterialTheme.colorScheme.primary
+                            }
+                            val btnContent = when {
+                                detailIsConnected -> MaterialTheme.colorScheme.onError
+                                detailIsConnecting -> Color.White
+                                else -> MaterialTheme.colorScheme.onPrimary
+                            }
+                            androidx.compose.material3.Button(
+                                onClick = { binding.btnConnect.performClick() },
+                                enabled = detailConnectEnabled,
+                                modifier = Modifier.fillMaxWidth().height(52.dp),
+                                colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                                    containerColor = btnContainer,
+                                    contentColor = btnContent
+                                )
+                            ) {
+                                Text(detailConnectLabel.ifEmpty { stringResource(R.string.connect_to_this_server) })
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 
     @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
@@ -1266,6 +1312,7 @@ class DetailActivity : AppCompatActivity(), View.OnClickListener, VpnStatus.Stat
                     isConnecting = false
                     isSoftEtherConnecting = false
                 }
+                syncDetailComposeState()
             } else if (view == binding.txtCheckIp) {
                 val params = Bundle()
                 params.putString("type", "check ip click")
@@ -1385,6 +1432,7 @@ class DetailActivity : AppCompatActivity(), View.OnClickListener, VpnStatus.Stat
         } else {
             startVpnSSTPService(ACTION_VPN_CONNECT)
         }
+        syncDetailComposeState()
     }
 
     private val startActivityIntentSSTPVPN: ActivityResultLauncher<Intent> = registerForActivityResult(
@@ -1447,6 +1495,7 @@ class DetailActivity : AppCompatActivity(), View.OnClickListener, VpnStatus.Stat
             binding.btnConnect.setText(R.string.connect_to_this_server)
             binding.txtStatus.setText(R.string.sstp_disconnecting)
         }
+        syncDetailComposeState()
     }
 
     private fun initInterstitialAd() {

@@ -67,12 +67,19 @@
 
         </RelativeLayout>
 
-        <androidx.compose.ui.platform.ComposeView
-            android:id="@+id/compose_detail_body"
+        <androidx.core.widget.NestedScrollView
+            android:id="@+id/detail_scroll"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:layout_above="@id/ad_container_fixed"
-            android:layout_below="@id/compose_detail_header" />
+            android:layout_above="@id/bottom_action_container"
+            android:layout_below="@id/compose_detail_header"
+            android:fillViewport="true">
+
+            <androidx.compose.ui.platform.ComposeView
+                android:id="@+id/compose_detail_body"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
+        </androidx.core.widget.NestedScrollView>
 
         <vn.unlimit.vpngate.customview.SafeNestedScrollView
             android:id="@+id/scrollView"
@@ -563,22 +570,35 @@
                         android:textStyle="bold"
                         android:visibility="gone" />
 
-                    <RelativeLayout
-                        android:id="@+id/ad_container_inline"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_gravity="center_horizontal"
-                        android:gravity="center"
-                        android:visibility="gone" />
                 </LinearLayout>
             </LinearLayout>
         </vn.unlimit.vpngate.customview.SafeNestedScrollView>
 
-        <RelativeLayout
-            android:id="@+id/ad_container_fixed"
+        <LinearLayout
+            android:id="@+id/bottom_action_container"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_alignParentBottom="true"
-            android:gravity="center" />
+            android:orientation="vertical"
+            android:background="@android:color/transparent">
+
+            <RelativeLayout
+                android:id="@+id/ad_container_inline"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:visibility="gone" />
+
+            <RelativeLayout
+                android:id="@+id/ad_container_fixed"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center" />
+
+            <androidx.compose.ui.platform.ComposeView
+                android:id="@+id/compose_connect_bar"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
+        </LinearLayout>
     </RelativeLayout>
 </androidx.drawerlayout.widget.DrawerLayout>

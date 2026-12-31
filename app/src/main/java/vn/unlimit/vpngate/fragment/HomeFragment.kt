@@ -533,33 +533,9 @@ private fun ServerRow(
                 }
                 Spacer(Modifier.height(6.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    fun portSuffix(port: Int, hideDefault443: Boolean = false): String {
-                        return if (hideDefault443 && port == 443) "" else ":$port"
+                    vn.unlimit.vpngate.ui.components.buildVpnProtocolLabels(item, includeUdp).forEach { label ->
+                        vn.unlimit.vpngate.ui.components.HubProtocolPill(label)
                     }
-
-                    val showOvpnTcp = includeUdp && item.tcpPort > 0
-                    val showOvpnUdp = includeUdp && item.udpPort > 0
-                    if (showOvpnTcp && showOvpnUdp && item.tcpPort == item.udpPort) {
-                        ProtocolPill("OVPN${portSuffix(item.tcpPort)}")
-                    } else {
-                        if (showOvpnTcp) ProtocolPill("OVPN TCP${portSuffix(item.tcpPort)}")
-                        if (showOvpnUdp) ProtocolPill("OVPN UDP${portSuffix(item.udpPort)}")
-                    }
-
-                    val showSeTcp = item.seTcpPort > 0
-                    val showSeUdp = includeUdp && item.seUdpPort > 0
-                    if (showSeTcp && showSeUdp && item.seTcpPort == item.seUdpPort) {
-                        ProtocolPill("SE${portSuffix(item.seTcpPort, hideDefault443 = true)}")
-                    } else {
-                        if (showSeTcp) ProtocolPill("SE TCP${portSuffix(item.seTcpPort, hideDefault443 = true)}")
-                        if (showSeUdp) ProtocolPill("SE UDP${portSuffix(item.seUdpPort, hideDefault443 = true)}")
-                    }
-
-                    if (item.isSSTPSupport()) {
-                        val sstpPort = item.tcpPort
-                        ProtocolPill(if (sstpPort > 0 && sstpPort != 443) "SSTP:$sstpPort" else "SSTP")
-                    }
-                    if (item.isL2TPSupport()) ProtocolPill("L2TP")
                 }
             }
         }
@@ -574,16 +550,6 @@ private fun SmallStat(label: String, value: String) {
     }
 }
 
-@Composable
-private fun ProtocolPill(text: String) {
-    Box(
-        modifier = Modifier
-            .background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(999.dp))
-            .padding(horizontal = 8.dp, vertical = 3.dp)
-    ) {
-        Text(text = text, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSecondaryContainer)
-    }
-}
 
 @Composable
 private fun NativeAdItem(adUnitId: String) {

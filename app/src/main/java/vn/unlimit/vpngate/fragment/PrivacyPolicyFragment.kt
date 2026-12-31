@@ -119,14 +119,20 @@ private fun PrivacyPolicyScreen(
                 Button(
                     onClick = onAccept,
                     modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2E7D32))
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFF2E7D32),
+                        contentColor = Color.White
+                    )
                 ) {
                     Text(stringResource(R.string.btn_accept))
                 }
                 Button(
                     onClick = onDecline,
                     modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFC62828))
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFFC62828),
+                        contentColor = Color.White
+                    )
                 ) {
                     Text(stringResource(R.string.btn_decide))
                 }

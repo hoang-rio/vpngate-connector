@@ -105,7 +105,7 @@
     <string name="sstp_connected">Đã kết nối MS-SSTP với IP: %1$s</string>
     <string name="sstp_disconnected_by_error">Đã ngắt kết nối MS-SSTP do gặp lỗi hoặc yếu tố bên ngoài.</string>
     <string name="canceled">Đã hủy</string>
-    <string name="copy_ip">Sao chép IP vào bộ nhớ đệm</string>
+    <string name="copy_ip">Sao chép IP</string>
     <string name="copy_hostname">Sao chép tên máy chủ vào bộ nhớ đệm</string>
     <string name="copied">Đã sao chép</string>
     <string name="connecting_use_protocol">Đang kết nối tới máy chủ VPN bằng giao thức [%1$s].</string>

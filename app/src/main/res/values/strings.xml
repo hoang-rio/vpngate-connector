@@ -114,7 +114,7 @@
     <string name="sstp_connected">Connected MS-SSTP with IP: %1$s</string>
     <string name="sstp_disconnected_by_error">Disconnected MS-SSTP because of error or by outside problem</string>
     <string name="canceled">Canceled</string>
-    <string name="copy_ip">Copy IP to clipboard</string>
+    <string name="copy_ip">Copy IP</string>
     <string name="copy_hostname">Copy HostName to clipboard</string>
     <string name="copied">Copied</string>
     <string name="connecting_use_protocol">Connecting to VPN server use [%1$s] protocol.</string>
