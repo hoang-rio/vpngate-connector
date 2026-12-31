@@ -342,6 +342,7 @@ class DetailActivity : AppCompatActivity(), View.OnClickListener, VpnStatus.Stat
             OpenVPNService.humanReadableByteCount(snapshot.outBytes, false, resources),
             OpenVPNService.humanReadableByteCount(snapshot.outBytesPerSecond(), true, resources)
         )
+        syncDetailComposeState()
     }
 
     private fun renderSstpTraffic(snapshot: SstpTrafficSnapshot) {
@@ -353,6 +354,7 @@ class DetailActivity : AppCompatActivity(), View.OnClickListener, VpnStatus.Stat
             OpenVPNService.humanReadableByteCount(snapshot.outBytes, false, resources),
             OpenVPNService.humanReadableByteCount(snapshot.outBytesPerSecond(), true, resources)
         )
+        syncDetailComposeState()
     }
 
     private fun startVpnSSTPService(action: String) {
@@ -896,6 +898,7 @@ class DetailActivity : AppCompatActivity(), View.OnClickListener, VpnStatus.Stat
         } catch (e: Exception) {
             Log.e(TAG, "onResume error", e)
         }
+        syncDetailComposeState()
     }
 
     public override fun onPause() {
@@ -1734,6 +1737,7 @@ class DetailActivity : AppCompatActivity(), View.OnClickListener, VpnStatus.Stat
                 )
             )
             binding.txtNetStats.text = netstat
+            syncDetailComposeState()
         }
     }
 
